@@ -195,10 +195,23 @@ function profileLabel(id: string | null | undefined) {
   const p = profiles.value?.find((p) => p.id === id);
   return p?.full_name || p?.email || "?";
 }
+// agents who had this deal withdrawn from them (the database refuses to give it back; marked here so it is clear why)
+const blockedAgents = ref<Map<string, boolean>>(new Map());
+async function loadBlockedAgents() {
+  const { data } = await supabase.rpc("deal_blocked_agents", { p_deal_id: dealId });
+  blockedAgents.value = new Map(((data ?? []) as { user_id: string; allowed: boolean }[]).map((r) => [r.user_id, r.allowed]));
+}
 const assigneeOptions = computed(() => [
   { label: t("common.unassigned"), value: null },
-  ...(profiles.value ?? []).map((p) => ({ label: p.full_name || p.email, value: p.id })),
+  ...(profiles.value ?? []).map((p) => {
+    const allowed = blockedAgents.value.get(p.id);
+    const name = p.full_name || p.email;
+    return allowed === undefined ? { label: name, value: p.id } : { label: `${name} — ${t("crm.deals.withdrawnFrom")}`, value: p.id, disabled: !allowed };
+  }),
 ]);
+onMounted(loadBlockedAgents);
+// a change of agent (here, or a withdrawal) changes who is blocked
+watch(() => deal.value?.assigned_to, loadBlockedAgents);
 
 const pipelineOptions = computed(() => (pipelines.value ?? []).map((p) => ({ label: p.name, value: p.id })));
 const pipelineStages = computed(() =>

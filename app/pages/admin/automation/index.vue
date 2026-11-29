@@ -302,6 +302,8 @@ async function runNow() {
       </div>
 
       <div v-else class="max-w-3xl space-y-4">
+        <!-- A deal withdrawn from an agent cannot go back to the same agent -->
+        <WithdrawBlockSettings />
         <UPageCard :description="t('admin.automation.description')">
           <div class="space-y-3">
             <UAlert

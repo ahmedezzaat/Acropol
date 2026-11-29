@@ -710,11 +710,26 @@ async function confirmReassign() {
   }
   if (reassignHideHistory.value) updates.history_hidden_before = new Date().toISOString();
 
+  // deals that were withdrawn from this agent are left as they are (the database would refuse the whole update)
+  let ids = [...reassignDealIds.value];
+  let skipped = 0;
+  if (reassignTarget.value) {
+    const { data: blocked } = await supabase.rpc("deals_blocked_for_agent", { p_deal_ids: ids, p_agent: reassignTarget.value });
+    const no = new Set((blocked ?? []) as unknown as string[]);
+    skipped = no.size;
+    ids = ids.filter((id) => !no.has(id));
+    if (!ids.length) {
+      reassigning.value = false;
+      toast.add({ title: t("crm.deals.reassignFailed"), description: t("crm.deals.allWithdrawnFromAgent"), color: "error" });
+      return;
+    }
+  }
+
   let error: { message: string } | null = null;
   if (reassignStage.value?.system_key === "won") {
     // Each deal's customer has to be resolved individually (different
     // leads), so this one case can't be a single batch update.
-    for (const dealId of reassignDealIds.value) {
+    for (const dealId of ids) {
       const deal = deals.value?.find((d) => d.id === dealId);
       let customerId = deal?.customer_id ?? null;
       if (!customerId) {
@@ -741,7 +756,7 @@ async function confirmReassign() {
       if (error) break;
     }
   } else {
-    ({ error } = await supabase.from("deals").update(updates).in("id", reassignDealIds.value));
+    ({ error } = await supabase.from("deals").update(updates).in("id", ids));
   }
 
   reassigning.value = false;
@@ -750,6 +765,7 @@ async function confirmReassign() {
     return;
   }
   toast.add({ title: t("crm.deals.reassigned"), color: "success" });
+  if (skipped) toast.add({ title: t("crm.deals.skippedWithdrawn", { count: skipped }), color: "warning" });
   reassignOpen.value = false;
   rowSelection.value = {};
   refresh();

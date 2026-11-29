@@ -295,6 +295,25 @@
     "signInAgain": "Sign in again"
   },
   "admin": {
+    "withdraw": {
+      "title": "No giving back after a withdrawal",
+      "description": "A deal withdrawn from a sales agent cannot be given to the same agent again.",
+      "enabled": "Turn the rule on",
+      "counts": "What counts as a withdrawal",
+      "countsHelp": "Manual: a manager takes the deal off the agent or moves it to someone else.",
+      "autoOnly": "Automatic (rule) withdrawals only",
+      "autoAndManual": "Automatic and manual",
+      "scope": "The block covers",
+      "scopeDeal": "This deal only",
+      "scopeContact": "All of the contact's deals",
+      "adminOverride": "Admins may assign it anyway",
+      "adminOverrideHelp": "The agent is listed as \"withdrawn from\" and an admin can still pick them.",
+      "includePast": "Count past withdrawals",
+      "includePastHelp": "When off, the rule starts from the moment you save; earlier withdrawals are ignored.",
+      "countingSince": "Counting withdrawals since {date}",
+      "saved": "Settings saved",
+      "saveFailed": "Could not save the settings"
+    },
     "whatsappAi": { "title": "WhatsApp assistant" },
     "leave": { "title": "Leave" },
     "users": {
@@ -950,6 +969,9 @@
       "createdFrom": "Created from",
       "createdTo": "Created to",
       "reassigned": "Reassigned",
+      "withdrawnFrom": "withdrawn from them",
+      "allWithdrawnFromAgent": "All the selected deals were withdrawn from this agent before.",
+      "skippedWithdrawn": "{count} deals skipped: they were withdrawn from this agent before",
       "reassignFailed": "Failed to reassign",
       "selectedCount": "{count} selected",
       "bulkReassign": "Reassign",
