@@ -38,6 +38,7 @@ interface Deal {
   lead_id: string | null;
   assigned_to: string | null;
   created_at: string;
+  stage_entered_at?: string;
 }
 
 interface Customer {
@@ -552,7 +553,7 @@ const { data: activities, refresh: refreshActivities } = await useAsyncData<Acti
 async function onPipelineChange() {
   if (!deal.value) return;
   const firstStage = allStages.value?.find((s) => s.pipeline_id === deal.value!.pipeline_id);
-  deal.value.stage_id = firstStage?.id ?? "";
+  showStage(firstStage?.id ?? "");
   deal.value.stage_reason_id = null;
 }
 
@@ -703,7 +704,7 @@ async function confirmReassign() {
   }
 
   deal.value.assigned_to = reassignTarget.value;
-  deal.value.stage_id = reassignStageId.value!;
+  showStage(reassignStageId.value!);
   deal.value.stage_reason_id = reasonId;
   if (updates.customer_id) {
     deal.value.customer_id = updates.customer_id as string;
@@ -889,7 +890,7 @@ async function confirmStageChange() {
   }
   changingStage.value = false;
 
-  deal.value.stage_id = pendingStageId.value;
+  showStage(pendingStageId.value);
   deal.value.stage_reason_id = pendingReasonId.value;
   if (isWonStage.value) {
     deal.value.value = pendingValue.value;
@@ -1138,7 +1139,7 @@ async function submitComplete() {
         .is("customer_id", null);
     }
 
-    deal.value.stage_id = completeStageId.value!;
+    showStage(completeStageId.value!);
     deal.value.stage_reason_id = completeReasonId.value;
     if (completeIsWonStage.value) {
       deal.value.value = completeValue.value;
@@ -1318,14 +1319,15 @@ function formatMoney(value: number | null | undefined) {
 const SYSTEM_TYPES: string[] = ["created", "stage_changed", "assigned"];
 const allActivities = computed(() => (activities.value ?? []) as Activity[]);
 
-// The time in the current stage counts from the most recent stage change or
-// assignment to a person, or from creation if neither happened.
-const stageEnteredAt = computed(() => {
-  // Stage changes, and assignments to a person (a new assignee gets a fresh clock).
-  const changes = allActivities.value.filter((a) => a.type === "stage_changed" || (a.type === "assigned" && !!a.metadata?.to));
-  const latest = changes.map((a) => a.created_at).sort().at(-1);
-  return latest ?? deal.value?.created_at ?? null;
-});
+// The deal moved (on this page): show the new stage, its clock starting now
+function showStage(stageId: string) {
+  if (!deal.value || deal.value.stage_id === stageId) return;
+  deal.value.stage_id = stageId;
+  deal.value.stage_entered_at = new Date().toISOString();
+}
+// The time in the current stage counts from when the deal entered it (kept by the database; a new assignee does not
+// restart it).
+const stageEnteredAt = computed(() => deal.value?.stage_entered_at ?? deal.value?.created_at ?? null);
 const daysInStage = computed(() =>
   stageEnteredAt.value ? Math.max(0, Date.now() - new Date(stageEnteredAt.value).getTime()) / 86400000 : 0,
 );

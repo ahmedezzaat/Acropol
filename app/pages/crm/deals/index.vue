@@ -54,6 +54,8 @@ interface Deal {
   assigned_to: string | null;
   created_at: string;
   stage_reason_id: string | null;
+  // when it entered the stage it is in now (kept by the database)
+  stage_entered_at: string;
 }
 
 interface Customer {
@@ -147,7 +149,7 @@ const categoryItems = computed(() => (productCategories.value ?? []).map((c) => 
 const __ad5 = useAsyncData<Deal[]>("crm-deals", async () => {
   const { data, error } = await supabase
     .from("deals")
-    .select("id, title, value, customer_id, lead_id, pipeline_id, stage_id, assigned_to, created_at, stage_reason_id")
+    .select("id, title, value, customer_id, lead_id, pipeline_id, stage_id, assigned_to, created_at, stage_reason_id, stage_entered_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -185,36 +187,10 @@ function lastNote(dealId: string) {
   return lastNoteByDeal.value.get(dealId) ?? null;
 }
 
-// Time a deal has spent in its current stage with its current owner: it starts
-// at the most recent of the stage change and the last assignment to a person (a
-// new assignee gets a fresh clock). A deal that's never moved nor been assigned
-// falls back to its creation date.
-const __ad8 = useAsyncData<{ deal_id: string; created_at: string }[]>(
-  "crm-deals-stage-changes",
-  async () => {
-    const rows = await fetchAll<{ deal_id: string; type: string; metadata: { to?: string | null } | null; created_at: string }>((from, to) =>
-      supabase
-        .from("deal_activities")
-        .select("deal_id, type, metadata, created_at")
-        .in("type", ["stage_changed", "assigned"])
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, to) as never,
-    );
-    // an assignment only counts when it hands the deal to a person (not an unassign)
-    return rows.filter((r) => r.type === "stage_changed" || !!r.metadata?.to).map((r) => ({ deal_id: r.deal_id, created_at: r.created_at }));
-  },
-);
-const { data: stageChangeActivities } = __ad8;
-const stageEnteredAtByDeal = computed(() => {
-  const map = new Map<string, string>();
-  for (const a of stageChangeActivities.value ?? []) {
-    if (!map.has(a.deal_id)) map.set(a.deal_id, a.created_at);
-  }
-  return map;
-});
+// Time a deal has spent in the stage it is in now: counted from when it entered that stage (a new assignee does not
+// restart it). The database keeps that moment on the deal.
 function stageEnteredAt(deal: Deal) {
-  return stageEnteredAtByDeal.value.get(deal.id) ?? deal.created_at;
+  return deal.stage_entered_at ?? deal.created_at;
 }
 // Capped at 14 days for the bar fill — past that it's just "very stale" and
 // the exact ratio stops being useful; the label still shows the real count.
@@ -454,7 +430,7 @@ const __ad12 = useAsyncData<string[]>("crm-deals-with-activity", async () => {
 const { data: dealIdsWithNotes, refresh: refreshNoteFlags } = __ad12;
 
 // Load everything at once instead of one request after another.
-await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad8, __ad9, __ad10, __ad11, __ad12]);
+await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad9, __ad10, __ad11, __ad12]);
 const dealsWithNotes = computed(() => new Set(dealIdsWithNotes.value ?? []));
 
 // The kanban board only renders columns for the stage(s) actually picked —

@@ -427,6 +427,7 @@ export type Database = {
       };
       deals: {
         Row: {
+          stage_entered_at: string;
           id: string;
           customer_id: string | null;
           lead_id: string | null;
@@ -444,6 +445,7 @@ export type Database = {
           new_deal_email_sent_at: string | null;
         };
         Insert: {
+          stage_entered_at?: string;
           id?: string;
           customer_id?: string | null;
           lead_id?: string | null;
@@ -461,6 +463,7 @@ export type Database = {
           new_deal_email_sent_at?: string | null;
         };
         Update: {
+          stage_entered_at?: string;
           id?: string;
           customer_id?: string | null;
           lead_id?: string | null;
