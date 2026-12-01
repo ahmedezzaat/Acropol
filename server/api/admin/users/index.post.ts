@@ -10,6 +10,8 @@ const bodySchema = z.object({
   can_login: z.boolean().optional(),
   // A technician carries out maintenance visits (can be assigned to them).
   is_technician: z.boolean().optional(),
+  // A sales agent (بياع).
+  is_sales_agent: z.boolean().optional(),
   // Sign in with phone + password (a technician may have no email at all).
   phone: z.string().optional(),
 });
@@ -55,6 +57,7 @@ export default defineEventHandler(async (event) => {
       is_admin: canLogin && isAdmin ? (body.is_admin ?? false) : false,
       can_login: canLogin,
       is_technician: body.is_technician ?? false,
+      is_sales_agent: body.is_sales_agent ?? false,
       phone,
     })
     .eq("id", data.user.id)

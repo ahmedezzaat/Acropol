@@ -8,6 +8,7 @@ const bodySchema = z.object({
   is_active: z.boolean().optional(),
   can_login: z.boolean().optional(),
   is_technician: z.boolean().optional(),
+  is_sales_agent: z.boolean().optional(),
   phone: z.string().nullable().optional(),
 });
 

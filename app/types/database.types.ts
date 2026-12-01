@@ -18,6 +18,7 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          is_sales_agent: boolean;
           id: string;
           email: string;
           full_name: string | null;
@@ -32,6 +33,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          is_sales_agent?: boolean;
           id: string;
           email: string;
           full_name?: string | null;
@@ -46,6 +48,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          is_sales_agent?: boolean;
           id?: string;
           email?: string;
           full_name?: string | null;

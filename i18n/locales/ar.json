@@ -352,6 +352,8 @@
       "enableLoginHint": "لتمكينه من الدخول: ضع بريدًا إلكترونيًا حقيقيًا ثم عيّن له كلمة مرور من «إعادة تعيين كلمة المرور».",
       "noLoginBadge": "بدون دخول",
       "optional": "اختياري",
+      "isSalesAgent": "بياع (Sales Agent)",
+      "salesAgentBadge": "بياع",
       "isTechnician": "فني صيانة (يمكن إسناد أوامر الشغل له)",
       "technicianBadge": "فني",
       "emailOrPhone": "أدخل بريدًا إلكترونيًا أو رقم هاتف",

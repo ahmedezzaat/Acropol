@@ -17,6 +17,7 @@ interface Profile {
   is_active: boolean;
   can_login: boolean;
   is_technician: boolean;
+  is_sales_agent: boolean;
   phone: string | null;
 }
 
@@ -30,7 +31,7 @@ const { data: users, refresh: refreshUsers, status: usersStatus } = await useAsy
   async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role_id, is_admin, is_active, can_login, is_technician, phone")
+      .select("id, email, full_name, role_id, is_admin, is_active, can_login, is_technician, is_sales_agent, phone")
       .order("email");
     if (error) throw error;
     return data ?? [];
@@ -74,6 +75,7 @@ const createSchema = computed(() =>
     is_admin: z.boolean(),
     can_login: z.boolean(),
     is_technician: z.boolean(),
+    is_sales_agent: z.boolean(),
   }).refine((v) => !v.can_login || !!v.email || !!v.phone.trim(), { message: t("admin.users.emailOrPhone"), path: ["email"] }),
 );
 type CreateSchema = {
@@ -85,6 +87,7 @@ type CreateSchema = {
   is_admin: boolean;
   can_login: boolean;
   is_technician: boolean;
+  is_sales_agent: boolean;
 };
 const createState = reactive<CreateSchema>({
   email: "",
@@ -95,6 +98,7 @@ const createState = reactive<CreateSchema>({
   is_admin: false,
   can_login: true,
   is_technician: false,
+  is_sales_agent: false,
 });
 
 function openCreate() {
@@ -119,6 +123,7 @@ async function onCreate(event: FormSubmitEvent<CreateSchema>) {
     createState.is_admin = false;
     createState.can_login = true;
     createState.is_technician = false;
+    createState.is_sales_agent = false;
     refreshUsers();
   } catch (err: any) {
     toast.add({
@@ -144,6 +149,7 @@ const editState = reactive({
   is_active: true,
   can_login: true,
   is_technician: false,
+  is_sales_agent: false,
 });
 // someone who signs in with a phone number and has no email carries a placeholder address
 const isPhoneOnly = (u: Profile) => u.email.endsWith("@phone.acropol.invalid");
@@ -163,6 +169,7 @@ function openEdit(user: Profile) {
   editState.is_active = user.is_active;
   editState.can_login = user.can_login;
   editState.is_technician = user.is_technician;
+  editState.is_sales_agent = user.is_sales_agent;
   editPassword.value = "";
   editOpen.value = true;
 }
@@ -287,6 +294,7 @@ async function saveReset() {
         <template #status-cell="{ row }">
           <div class="flex gap-1">
             <UBadge v-if="row.original.is_admin" :label="t('admin.users.admin')" color="primary" variant="subtle" />
+            <UBadge v-if="row.original.is_sales_agent" :label="t('admin.users.salesAgentBadge')" icon="i-lucide-handshake" color="success" variant="subtle" />
             <UBadge v-if="row.original.is_technician" :label="t('admin.users.technicianBadge')" icon="i-lucide-wrench" color="info" variant="subtle" />
             <UBadge v-if="!row.original.can_login" :label="t('admin.users.noLoginBadge')" icon="i-lucide-lock" color="warning" variant="subtle" />
             <UBadge
@@ -325,6 +333,7 @@ async function saveReset() {
           <UInput v-model="createState.full_name" class="w-full" />
         </UFormField>
         <UCheckbox v-model="createState.can_login" :label="t('admin.users.canLogin')" />
+        <UCheckbox v-model="createState.is_sales_agent" :label="t('admin.users.isSalesAgent')" />
         <UCheckbox v-model="createState.is_technician" :label="t('admin.users.isTechnician')" />
         <p v-if="!createState.can_login" class="text-xs text-muted">{{ t("admin.users.noLoginHint") }}</p>
         <UFormField name="email" :label="`${t('common.email')} (${t('admin.users.optional')})`">
@@ -363,6 +372,7 @@ async function saveReset() {
         <UCheckbox v-model="editState.is_admin" :label="t('admin.users.administratorFullAccess')" />
         <UCheckbox v-model="editState.is_active" :label="t('admin.users.activeCanSignIn')" />
         <UCheckbox v-model="editState.can_login" :label="t('admin.users.canLogin')" />
+        <UCheckbox v-model="editState.is_sales_agent" :label="t('admin.users.isSalesAgent')" />
         <UCheckbox v-model="editState.is_technician" :label="t('admin.users.isTechnician')" />
         <UFormField v-if="editState.can_login" :label="t('admin.users.newPassword')" :help="t('admin.users.editPasswordHint')" :error="editPasswordValid ? undefined : t('validation.minLength', { min: 8 })">
           <UInput v-model="editPassword" type="password" autocomplete="new-password" class="w-full" />

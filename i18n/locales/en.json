@@ -352,6 +352,8 @@
       "enableLoginHint": "To let them sign in: set a real email, then give them a password with Reset password.",
       "noLoginBadge": "No sign-in",
       "optional": "optional",
+      "isSalesAgent": "Sales agent",
+      "salesAgentBadge": "Sales agent",
       "isTechnician": "Maintenance technician (can be assigned confirmed visits)",
       "technicianBadge": "Technician",
       "emailOrPhone": "Enter an email or a phone number",
