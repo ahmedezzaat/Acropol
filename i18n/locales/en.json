@@ -218,6 +218,7 @@
       "actions": {
         "view": "View maintenance",
         "schedule": "Schedule / reschedule",
+        "delete_work_orders": "Delete work orders",
         "complete": "Mark maintenance done",
         "cancel": "Cancel / resume maintenance",
         "note": "Add notes",
@@ -1352,6 +1353,16 @@
   },
   "cs": {
     "workOrders": {
+      "deleteTitle": "Delete work order",
+      "deleteBody": "The work order is removed from the lists and the technician's screen.",
+      "deleteMaintenanceBody": "This visit is removed from the customer's maintenance history and the reports, with the spare parts recorded on it, and the product's last maintenance goes back to the visit before. The next appointment stays as it is.",
+      "deleted": "Work order deleted",
+      "deleteFailed": "Could not delete the work order",
+      "editTitle": "Edit work order",
+      "edited": "Work order updated",
+      "from": "From date",
+      "to": "To date",
+      "count": "{count} work orders",
       "changeTechnician": "Change technician",
       "unassigned": "Unassigned",
       "createdPending": "Work order saved, waiting to be assigned",
@@ -1374,9 +1385,9 @@
       "doneNoteLabel": "Technician's notes",
       "plannedFor": "Planned for",
       "notification": "New {kind} work order for {name} on {date}",
-      "title": "Work orders",
+      "title": "Work order history",
       "new": "New work order",
-      "list": "Recorded work orders",
+      "list": "Work order history",
       "saved": "Work order saved",
       "kind": {
         "maintenance": "Maintenance",

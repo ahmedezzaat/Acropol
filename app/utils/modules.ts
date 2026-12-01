@@ -223,6 +223,8 @@ export const MODULES: ModuleDef[] = [
           { key: "view", labelKey: "resources.cs_maintenance.actions.view" },
           { key: "schedule", labelKey: "resources.cs_maintenance.actions.schedule" },
           { key: "complete", labelKey: "resources.cs_maintenance.actions.complete" },
+          // delete a work order (a copy is kept)
+          { key: "delete_work_orders", labelKey: "resources.cs_maintenance.actions.delete_work_orders" },
           { key: "cancel", labelKey: "resources.cs_maintenance.actions.cancel" },
           { key: "note", labelKey: "resources.cs_maintenance.actions.note" },
           // The Confirmed visits page: only the visits assigned to me, or every one.

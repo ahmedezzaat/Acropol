@@ -173,7 +173,7 @@ const kindItems = computed(() => WORK_ORDER_KINDS.map((k) => ({ value: k, label:
 <template>
   <div v-if="canCreate" class="flex items-center gap-2">
     <UButton icon="i-lucide-plus" size="sm" :label="t('cs.workOrders.new')" @click="openModal" />
-    <UButton to="/cs/work-orders" icon="i-lucide-list" size="sm" color="neutral" variant="outline" :label="t('cs.workOrders.list')" class="hidden sm:inline-flex" />
+    <UButton v-if="$route.path !== '/cs/work-orders'" to="/cs/work-orders" icon="i-lucide-list" size="sm" color="neutral" variant="outline" :label="t('cs.workOrders.list')" class="hidden sm:inline-flex" />
 
     <UModal v-model:open="open" :title="t('cs.workOrders.new')">
       <template #body>
