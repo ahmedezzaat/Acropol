@@ -412,10 +412,10 @@ const dealsByTeam = computed<TeamCount[]>(() => {
       <UDashboardToolbar v-if="hasAnyAccess">
         <template #left>
           <UFormField :label="t('crm.dashboard.fromDate')">
-            <UInput v-model="fromDate" type="date" />
+            <DateInput v-model="fromDate" />
           </UFormField>
           <UFormField :label="t('crm.dashboard.toDate')">
-            <UInput v-model="toDate" type="date" />
+            <DateInput v-model="toDate" />
           </UFormField>
         </template>
         <template #right>

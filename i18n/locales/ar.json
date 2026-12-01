@@ -82,6 +82,7 @@
     "minLength": "يجب ألا يقل عن {min} أحرف"
   },
   "common": {
+    "pickDate": "اختيار التاريخ",
     "close": "إغلاق",
     "save": "حفظ",
     "currency": "ج.م",

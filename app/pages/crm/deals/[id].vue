@@ -1805,7 +1805,7 @@ function isPastDue(iso: string | null) {
                 <UInputNumber v-model="deal.value" :disabled="!canEdit" class="w-full" />
               </UFormField>
               <UFormField :label="t('crm.deals.expectedCloseDate')">
-                <UInput v-model="deal.expected_close_date" type="date" :disabled="!canEdit" class="w-full" />
+                <DateInput v-model="deal.expected_close_date" :disabled="!canEdit" class="w-full" />
               </UFormField>
               <UFormField :label="t('crm.deals.assignedTo')">
                 <USelect
@@ -1935,7 +1935,7 @@ function isPastDue(iso: string | null) {
               <UInputNumber v-model="pendingValue" class="w-full" />
             </UFormField>
             <UFormField :label="t('crm.deals.wonDate')" required>
-              <UInput v-model="pendingCloseDate" type="date" class="w-full" />
+              <DateInput v-model="pendingCloseDate" class="w-full" />
             </UFormField>
           </template>
           <ContractForm v-else v-model="contractDraft" :tax-category-id="wonContactCategory" :tax-customer-id="deal?.customer_id" />
@@ -2059,7 +2059,7 @@ function isPastDue(iso: string | null) {
               <UInputNumber v-model="completeValue" class="w-full" />
             </UFormField>
             <UFormField :label="t('crm.deals.wonDate')" required>
-              <UInput v-model="completeCloseDate" type="date" class="w-full" />
+              <DateInput v-model="completeCloseDate" class="w-full" />
             </UFormField>
           </template>
           <ContractForm v-else v-model="contractDraft" :tax-category-id="wonContactCategory" :tax-customer-id="deal?.customer_id" />

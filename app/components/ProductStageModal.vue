@@ -110,7 +110,7 @@ function fail(message?: string) {
           <span class="text-sm font-medium text-highlighted">{{ t("cs.installations.stageDates") }}</span>
           <div v-for="s in productStages" :key="s.id" class="grid grid-cols-[6rem_1fr] items-center gap-3">
             <span class="truncate text-sm" :class="s.id === stage ? 'font-semibold text-primary' : 'text-muted'">{{ s.name }}</span>
-            <UInput v-model="dates[s.id]" type="date" class="w-full" />
+            <DateInput v-model="dates[s.id]" class="w-full" />
           </div>
           <p v-if="!valid" class="text-xs text-error">
             {{ t(mustEnter ? "cs.installations.dateMustEnter" : "cs.installations.dateRequired") }}

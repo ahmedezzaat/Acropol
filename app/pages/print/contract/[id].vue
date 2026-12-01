@@ -18,9 +18,9 @@ const tpl = computed(() => (doc.value ? templateByKey(doc.value.template_key) : 
 const v = computed(() => doc.value?.variables ?? null);
 const refNo = computed(() => (doc.value && tpl.value ? contractRef(tpl.value.prefix, doc.value.year, doc.value.seq) : ""));
 const date = computed(() => (doc.value ? new Date(`${doc.value.doc_date}T12:00:00`) : null));
-const headDate = computed(() => (date.value ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(date.value) : ""));
+const headDate = computed(() => (doc.value ? formatDMY(doc.value.doc_date) : ""));
 const weekday = computed(() => (date.value ? new Intl.DateTimeFormat("ar-EG", { weekday: "long" }).format(date.value) : ""));
-const dmy = computed(() => (date.value ? `${date.value.getDate()} / ${date.value.getMonth() + 1} / ${date.value.getFullYear()}` : ""));
+const dmy = computed(() => (doc.value ? formatDMY(doc.value.doc_date) : ""));
 
 // ---- the contract as a list of pieces; they are measured and then put on pages
 const atoms = computed<ContractAtomData[]>(() => {

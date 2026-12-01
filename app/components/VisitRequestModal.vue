@@ -121,7 +121,7 @@ async function submit() {
         </UFormField>
 
         <UFormField :label="t('crm.visits.date')" required>
-          <UInput v-model="visitDate" type="date" :min="editing ? undefined : today" class="w-full" />
+          <DateInput v-model="visitDate" :min="editing ? undefined : today" class="w-full" />
         </UFormField>
 
         <div class="grid grid-cols-2 gap-3">

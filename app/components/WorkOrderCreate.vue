@@ -236,7 +236,7 @@ const kindItems = computed(() => WORK_ORDER_KINDS.map((k) => ({ value: k, label:
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <UFormField :label="mode === 'assign' ? t('cs.workOrders.plannedDate') : t('cs.workOrders.date')" required>
-                <UInput v-model="workDate" type="date" class="w-full" />
+                <DateInput v-model="workDate" class="w-full" />
               </UFormField>
               <UFormField :label="t('cs.workOrders.technician')">
                 <USelect :model-value="technicianId ?? NO_TECH" :items="technicianItems" value-key="value" class="w-full" @update:model-value="(v: string) => (technicianId = v === NO_TECH ? null : v)" />

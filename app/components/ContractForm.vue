@@ -48,7 +48,7 @@ const productDefaults = computed(() => ({ contract_code: draft.value.code.trim()
     </div>
     <div class="grid gap-3 sm:grid-cols-2">
       <UFormField :label="t('crm.contracts.code')" required><UInput v-model="draft.code" dir="ltr" class="w-full" /></UFormField>
-      <UFormField :label="t('crm.contracts.signedOn')" required><UInput v-model="draft.signedOn" type="date" class="w-full" /></UFormField>
+      <UFormField :label="t('crm.contracts.signedOn')" required><DateInput v-model="draft.signedOn" class="w-full" /></UFormField>
       <UFormField :label="t('crm.contracts.value')" required><UInputNumber v-model="draft.value" :min="0" class="w-full" /></UFormField>
       <UFormField :label="t('crm.contracts.agent')"><USelect v-model="draft.salesPersonId" :items="peopleItems" value-key="value" icon="i-lucide-user" class="w-full" /></UFormField>
     </div>

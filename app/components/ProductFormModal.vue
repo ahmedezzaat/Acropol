@@ -216,13 +216,13 @@ function fail(message?: string) {
             <UInput v-model="newContractCode" dir="ltr" class="w-full" />
           </UFormField>
           <UFormField :label="t('cs.profile.contractDate')">
-            <UInput v-model="newContractDate" type="date" class="w-full" />
+            <DateInput v-model="newContractDate" class="w-full" />
           </UFormField>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField :label="t('cs.profile.operationDate')">
-            <UInput v-model="operationDate" type="date" class="w-full" />
+            <DateInput v-model="operationDate" class="w-full" />
           </UFormField>
           <UFormField :label="t('cs.profile.warrantyLabel')">
             <USelect v-model="warrantyStatus" :items="warrantyItems" value-key="value" class="w-full" />

@@ -54,7 +54,7 @@ async function save() {
         </p>
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField :label="order.status === 'done' ? t('cs.workOrders.doneOn') : t('cs.workOrders.plannedDate')" required>
-            <UInput v-model="date" type="date" class="w-full" />
+            <DateInput v-model="date" class="w-full" />
           </UFormField>
           <UFormField :label="t('cs.workOrders.technician')">
             <USelect :model-value="technicianId ?? NO_TECH" :items="technicianItems" value-key="value" class="w-full" @update:model-value="(v: string) => (technicianId = v === NO_TECH ? null : v)" />

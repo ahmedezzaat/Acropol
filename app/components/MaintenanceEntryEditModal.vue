@@ -101,7 +101,7 @@ async function save() {
     <template #body>
       <div v-if="item" class="space-y-4">
         <UFormField v-if="isDone" :label="t('cs.maintenance.doneOn')" required>
-          <UInput v-model="doneOn" type="date" class="w-full" />
+          <DateInput v-model="doneOn" class="w-full" />
         </UFormField>
 
         <div v-for="r in rows" :key="r.id" class="space-y-3 border border-default p-3">

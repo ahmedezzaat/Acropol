@@ -54,7 +54,7 @@ async function save() {
             <UInput v-model="code" dir="ltr" class="w-full" />
           </UFormField>
           <UFormField :label="t('cs.profile.contractDate')">
-            <UInput v-model="signedOn" type="date" class="w-full" />
+            <DateInput v-model="signedOn" class="w-full" />
           </UFormField>
         </div>
         <UFormField :label="t('cs.profile.contractNotes')">

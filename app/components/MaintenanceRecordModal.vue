@@ -197,8 +197,8 @@ async function save() {
         </UFormField>
 
         <UFormField :label="t('cs.profile.recordDate')" required>
-          <UInput v-if="type === 'done'" v-model="doneOn" type="date" class="w-full" />
-          <UInput v-else v-model="when" type="datetime-local" class="w-full" />
+          <DateInput v-if="type === 'done'" v-model="doneOn" class="w-full" />
+          <DateInput v-else v-model="when" with-time class="w-full" />
         </UFormField>
 
         <!-- The products serviced in this visit, each with its own note and cost -->

@@ -67,7 +67,7 @@ async function save() {
       <div v-if="product" class="space-y-4">
         <p class="text-sm font-medium text-highlighted">{{ product.name }}</p>
         <UFormField :label="t('cs.maintenance.whenLabel')" required>
-          <UInput v-model="when" type="datetime-local" class="w-full" />
+          <DateInput v-model="when" with-time class="w-full" />
         </UFormField>
         <UFormField v-if="rescheduling" :label="t('cs.maintenance.rescheduleReason')" required>
           <UTextarea v-model="reason" :rows="2" :placeholder="t('cs.maintenance.rescheduleReasonHint')" class="w-full" />

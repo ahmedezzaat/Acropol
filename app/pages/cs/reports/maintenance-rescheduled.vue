@@ -97,10 +97,10 @@ function exportPdf() {
           </div>
           <div class="flex flex-wrap items-end gap-3">
             <UFormField :label="t('reports.from')">
-              <UInput v-model="from" type="date" class="w-40" />
+              <DateInput v-model="from" class="w-40" />
             </UFormField>
             <UFormField :label="t('reports.to')">
-              <UInput v-model="to" type="date" class="w-40" />
+              <DateInput v-model="to" class="w-40" />
             </UFormField>
             <UFormField :label="t('reports.maintenanceRescheduled.agent')">
               <USelect :model-value="agent" :items="agentOptions" value-key="value" class="w-48" @update:model-value="setAgent" />

@@ -61,7 +61,7 @@ async function save() {
         </p>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField :label="t('crm.contracts.doc.date')" required><UInput v-model="form.date" type="date" class="w-full" /></UFormField>
+          <UFormField :label="t('crm.contracts.doc.date')" required><DateInput v-model="form.date" class="w-full" /></UFormField>
           <UFormField :label="t('crm.contracts.doc.offerNo')" :hint="t('crm.contracts.doc.offerNoHint')"><UInput v-model="form.offerNo" dir="ltr" class="w-full" /></UFormField>
         </div>
 

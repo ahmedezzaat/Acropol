@@ -93,10 +93,10 @@ async function save() {
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="t('leave.from')" required>
-            <UInput v-model="start" type="date" class="w-full" />
+            <DateInput v-model="start" class="w-full" />
           </UFormField>
           <UFormField :label="t('leave.to')" required>
-            <UInput v-model="end" type="date" :min="start || undefined" class="w-full" />
+            <DateInput v-model="end" :min="start || undefined" class="w-full" />
           </UFormField>
         </div>
         <p v-if="start && end" class="rounded-[10px] px-3 py-2 text-sm" :class="days > 0 && days <= left ? 'bg-primary/10 text-primary' : 'bg-error/10 text-error'">

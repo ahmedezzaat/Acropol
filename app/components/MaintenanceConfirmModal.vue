@@ -175,7 +175,7 @@ function close() {
           />
         </UFormField>
         <UFormField :label="t('cs.maintenance.confirmWhen')" required>
-          <UInput v-model="when" type="datetime-local" class="w-full" />
+          <DateInput v-model="when" with-time class="w-full" />
         </UFormField>
         <UFormField v-if="willMove" :label="t('cs.maintenance.rescheduleReason')" required>
           <UTextarea v-model="reason" :rows="2" :placeholder="t('cs.maintenance.rescheduleReasonHint')" class="w-full" />

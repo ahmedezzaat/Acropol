@@ -204,7 +204,7 @@ async function removeQuote() {
               <USelect v-model="quote.status" :items="statusOptions" value-key="value" :disabled="!canEdit" class="w-full" />
             </UFormField>
             <UFormField :label="t('crm.quotes.validUntil')">
-              <UInput v-model="quote.valid_until" type="date" :disabled="!canEdit" class="w-full" />
+              <DateInput v-model="quote.valid_until" :disabled="!canEdit" class="w-full" />
             </UFormField>
             <UFormField :label="t('crm.quotes.tax')">
               <UInputNumber v-model="quote.tax" :disabled="!canEdit" class="w-full" />

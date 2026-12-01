@@ -66,7 +66,7 @@ async function save() {
         </p>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="t('leave.delayDate')" required>
-            <UInput v-model="date" type="date" class="w-full" />
+            <DateInput v-model="date" class="w-full" />
           </UFormField>
           <UFormField :label="t('leave.delayHours')" required>
             <UInputNumber v-model="hours" :min="0.5" :max="policy.delay_max_hours" :step="0.5" class="w-full" />

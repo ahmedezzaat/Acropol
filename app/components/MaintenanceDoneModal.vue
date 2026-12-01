@@ -176,7 +176,7 @@ async function save() {
         <p v-if="products.length === 1" class="text-sm font-medium text-highlighted">{{ products[0]!.name }}</p>
 
         <UFormField :label="t('cs.maintenance.doneOn')" required>
-          <UInput v-model="doneOn" type="date" class="w-full" />
+          <DateInput v-model="doneOn" class="w-full" />
         </UFormField>
 
         <!-- Spare parts, visit fee and total, as set at confirmation (can be changed) -->
@@ -206,7 +206,7 @@ async function save() {
             </button>
           </div>
           <UFormField :label="t('cs.maintenance.whenLabel')" required>
-            <UInput v-model="nextWhen" type="datetime-local" class="w-full" @input="onNextWhenInput" />
+            <DateInput v-model="nextWhen" with-time class="w-full" @input="onNextWhenInput" />
           </UFormField>
           <UFormField :label="t('cs.maintenance.note')">
             <UTextarea v-model="nextNote" :rows="2" class="w-full" />

@@ -65,7 +65,7 @@ async function save() {
           <p v-if="order.note" class="whitespace-pre-line rounded-[10px] bg-muted p-3 text-sm text-toned">{{ order.note }}</p>
         </div>
         <UFormField :label="t('cs.workOrders.doneOn')" required>
-          <UInput v-model="doneOn" type="date" class="w-full" />
+          <DateInput v-model="doneOn" class="w-full" />
         </UFormField>
         <UFormField :label="t('cs.workOrders.doneNote')">
           <UTextarea v-model="note" :rows="3" class="w-full" />

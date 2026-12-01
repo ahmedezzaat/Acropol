@@ -1189,8 +1189,8 @@ function openDeal(deal: Deal) {
             />
             <USelect v-model="noteFilter" :items="noteFilterOptions" value-key="value" icon="i-lucide-sticky-note" class="w-40" />
             <USelect v-if="canSeeLeadSource" v-model="sourceFilter" :items="sourceFilterOptions" value-key="value" icon="i-lucide-megaphone" class="w-48" />
-            <UInput v-model="dateFrom" type="date" :placeholder="t('crm.deals.createdFrom')" class="w-40" />
-            <UInput v-model="dateTo" type="date" :placeholder="t('crm.deals.createdTo')" class="w-40" />
+            <DateInput v-model="dateFrom" :placeholder="t('crm.deals.createdFrom')" class="w-40" />
+            <DateInput v-model="dateTo" :placeholder="t('crm.deals.createdTo')" class="w-40" />
             <UButton
               v-if="stageFilter || noteFilter !== 'all' || dateFrom || dateTo || dealSearch"
               icon="i-lucide-x"
@@ -1768,10 +1768,10 @@ function openDeal(deal: Deal) {
         </UFormField>
         <div class="grid grid-cols-2 gap-3">
           <UFormField :label="t('crm.deals.createdFrom')">
-            <UInput v-model="dateFrom" type="date" class="w-full" />
+            <DateInput v-model="dateFrom" class="w-full" />
           </UFormField>
           <UFormField :label="t('crm.deals.createdTo')">
-            <UInput v-model="dateTo" type="date" class="w-full" />
+            <DateInput v-model="dateTo" class="w-full" />
           </UFormField>
         </div>
         <div class="flex gap-2">

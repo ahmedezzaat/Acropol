@@ -93,7 +93,7 @@ function remove(index: number) {
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <UFormField :label="t('cs.profile.contractDate')" required>
-          <UInput :model-value="list[0]!.contract_date" type="date" class="w-full" @update:model-value="(v: string | number) => setContract('contract_date', String(v))" />
+          <DateInput :model-value="list[0]!.contract_date" class="w-full" @update:model-value="(v: string | number) => setContract('contract_date', String(v))" />
         </UFormField>
         <UFormField :label="t('cs.profile.contractCode')">
           <UInput :model-value="list[0]!.contract_code" dir="ltr" class="w-full" @update:model-value="(v: string | number) => setContract('contract_code', String(v))" />

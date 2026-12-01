@@ -114,7 +114,7 @@ async function save() {
         <p v-if="contract.contract_no" class="rounded-[10px] bg-muted px-3 py-2 text-sm">{{ t("crm.contracts.number") }}: <bdi dir="ltr" class="font-semibold">{{ contract.contract_no }}</bdi></p>
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField :label="t('crm.contracts.code')" required><UInput v-model="code" dir="ltr" class="w-full" /></UFormField>
-          <UFormField :label="t('crm.contracts.signedOn')" required><UInput v-model="signedOn" type="date" class="w-full" /></UFormField>
+          <UFormField :label="t('crm.contracts.signedOn')" required><DateInput v-model="signedOn" class="w-full" /></UFormField>
         </div>
         <UFormField :label="t('crm.contracts.value')"><UInputNumber v-model="value" :min="0" class="w-full" /></UFormField>
         <UFormField v-if="dealOptions.length" :label="t('crm.contracts.deal')">

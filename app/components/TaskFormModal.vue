@@ -215,7 +215,7 @@ async function save() {
             <USelect v-model="priority" :items="priorityItems" value-key="value" icon="i-lucide-flag" class="w-full" />
           </UFormField>
           <UFormField :label="t('tasks.deadline')">
-            <UInput v-model="deadline" type="datetime-local" class="w-full" />
+            <DateInput v-model="deadline" with-time class="w-full" />
           </UFormField>
         </div>
         <UFormField :label="t('tasks.customer')" :help="t('tasks.customerHint')">

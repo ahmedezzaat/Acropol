@@ -583,10 +583,10 @@ function openRecord(productId: string) {
             <USelect v-model="techFilter" :items="techItems" value-key="value" icon="i-lucide-hard-hat" class="w-48" />
             <USelect v-model="warrantyFilter" :items="warrantyItems" value-key="value" icon="i-lucide-shield" class="w-44" />
             <UFormField :label="t('cs.maintenance.lastFrom')" size="xs" class="w-40">
-              <UInput v-model="lastFrom" type="date" :disabled="neverMaintained" class="w-full" />
+              <DateInput v-model="lastFrom" :disabled="neverMaintained" class="w-full" />
             </UFormField>
             <UFormField :label="t('cs.maintenance.lastTo')" size="xs" class="w-40">
-              <UInput v-model="lastTo" type="date" :disabled="neverMaintained" class="w-full" />
+              <DateInput v-model="lastTo" :disabled="neverMaintained" class="w-full" />
             </UFormField>
             <USwitch v-model="neverMaintained" :label="t('cs.maintenance.neverMaintained')" class="self-end pb-2" />
             <UButton v-if="lastFrom || lastTo || neverMaintained" icon="i-lucide-x" color="neutral" variant="ghost" size="sm" class="self-end" :label="t('cs.maintenance.clearDates')" @click="clearLastDates" />

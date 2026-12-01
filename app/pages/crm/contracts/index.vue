@@ -177,8 +177,8 @@ const customerTitle = (c: ContractRow) => c.customer?.company || c.customer?.nam
         <div class="flex flex-wrap items-center gap-2">
           <button v-for="k in quickRanges" :key="k" type="button" class="kords-chip" :class="activeRange === k && 'kords-chip-on'" @click="setRange(k)">{{ t(`reports.${k}`) }}</button>
         </div>
-        <UFormField :label="t('crm.contracts.dateFrom')"><UInput v-model="from" type="date" class="w-40" /></UFormField>
-        <UFormField :label="t('crm.contracts.dateTo')"><UInput v-model="to" type="date" class="w-40" /></UFormField>
+        <UFormField :label="t('crm.contracts.dateFrom')"><DateInput v-model="from" class="w-40" /></UFormField>
+        <UFormField :label="t('crm.contracts.dateTo')"><DateInput v-model="to" class="w-40" /></UFormField>
         <UButton v-if="hasPeriod" icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :label="t('crm.contracts.clearPeriod')" @click="clearPeriod" />
         <KBadge v-if="hasPeriod" :label="t('crm.contracts.inPeriod', { count: rows.length })" tone="primary" class="ms-auto" />
         <KBadge v-if="totalValue > 0" :label="`${t('crm.contracts.totalValue')}: ${money(totalValue)}`" tone="success" :class="!hasPeriod && 'ms-auto'" />

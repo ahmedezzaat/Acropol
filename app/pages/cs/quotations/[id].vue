@@ -264,8 +264,8 @@ async function remove() {
             <UFormField :label="t('cs.quotations.priceList')" :help="t('cs.quotations.priceListFill')">
               <USelect v-model="priceListId" :items="listItems" value-key="value" icon="i-lucide-tags" class="w-full" />
             </UFormField>
-            <UFormField :label="t('cs.quotations.issueDate')"><UInput v-model="issueDate" type="date" class="w-full" /></UFormField>
-            <UFormField :label="t('cs.quotations.validUntil')"><UInput v-model="validUntil" type="date" class="w-full" /></UFormField>
+            <UFormField :label="t('cs.quotations.issueDate')"><DateInput v-model="issueDate" class="w-full" /></UFormField>
+            <UFormField :label="t('cs.quotations.validUntil')"><DateInput v-model="validUntil" class="w-full" /></UFormField>
           </div>
           <UFormField :label="t('cs.quotations.statusLabel')">
             <div class="flex flex-wrap gap-1.5">

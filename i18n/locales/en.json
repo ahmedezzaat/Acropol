@@ -82,6 +82,7 @@
     "minLength": "Must be at least {min} characters"
   },
   "common": {
+    "pickDate": "Pick a date",
     "close": "Close",
     "save": "Save",
     "currency": "EGP",

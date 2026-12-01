@@ -224,8 +224,8 @@ async function assign(o: Order, technicianId: string) {
         <div class="flex flex-wrap items-end gap-2">
           <UInput v-model="search" icon="i-lucide-search" :placeholder="t('cs.workOrders.search')" class="min-w-0 flex-1 basis-56" />
           <USelect v-model="techFilter" :items="techItems" value-key="value" icon="i-lucide-hard-hat" class="w-48" />
-          <UFormField :label="t('cs.workOrders.from')" size="xs" class="w-40"><UInput v-model="from" type="date" class="w-full" /></UFormField>
-          <UFormField :label="t('cs.workOrders.to')" size="xs" class="w-40"><UInput v-model="to" type="date" class="w-full" /></UFormField>
+          <UFormField :label="t('cs.workOrders.from')" size="xs" class="w-40"><DateInput v-model="from" class="w-full" /></UFormField>
+          <UFormField :label="t('cs.workOrders.to')" size="xs" class="w-40"><DateInput v-model="to" class="w-full" /></UFormField>
         </div>
       </div>
     </template>
