@@ -22,7 +22,8 @@ export interface AppNotification {
     | "leave_request"
     | "leave_decided"
     | "chat_handover"
-    | "work_order_assigned";
+    | "work_order_assigned"
+    | "deals_auto_reassigned";
   params: Record<string, unknown>;
   is_read: boolean;
   created_at: string;
@@ -117,6 +118,26 @@ export function useNotifications() {
               ? t("notifications.dealUnassignedBy", { ...base, by: unassignedBy })
               : t("notifications.dealUnassigned", base),
           link: `/crm/deals/${p.deal_id}`,
+        };
+      }
+      case "deals_auto_reassigned": {
+        const rule = String(p.rule_name ?? "");
+        if (p.deal_id) {
+          return {
+            icon: "i-lucide-shuffle",
+            color: "info" as const,
+            text: t("notifications.dealAutoReassigned", { rule, name: String(p.name ?? ""), to: personName(p.to) ?? "" }),
+            link: `/crm/deals/${p.deal_id}`,
+          };
+        }
+        const query = new URLSearchParams();
+        if (p.pipeline_id) query.set("pipeline", String(p.pipeline_id));
+        if (p.stage_id) query.set("stage", String(p.stage_id));
+        return {
+          icon: "i-lucide-shuffle",
+          color: "info" as const,
+          text: t("notifications.dealsAutoReassigned", { rule, count: Number(p.count ?? 0), stage: String(p.stage_name ?? "") }),
+          link: `/crm/deals?${query.toString()}`,
         };
       }
       case "deals_unassigned": {

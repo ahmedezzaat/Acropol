@@ -16,6 +16,11 @@ interface RuleRow {
   after_hours: number | null;
   note_condition: NoteCondition;
   is_active: boolean;
+  // what happens to the deal: unassigned, or given to another sales agent
+  action: "unassign" | "reassign";
+  reassign_method: "round_robin" | "least_loaded";
+  // only these sales agents (empty: all of them)
+  reassign_agent_ids: string[];
 }
 
 interface StageInfo {
@@ -67,8 +72,22 @@ watchEffect(() => {
     after_hours: r.after_hours,
     note_condition: r.note_condition,
     is_active: r.is_active,
+    action: (r.action ?? "unassign") as RuleRow["action"],
+    reassign_method: ((r as { reassign_method?: string }).reassign_method ?? "round_robin") as RuleRow["reassign_method"],
+    reassign_agent_ids: [...((r as { reassign_agent_ids?: string[] }).reassign_agent_ids ?? [])],
   }));
 });
+
+// who a rule can hand a deal to: the users marked "sales agent" who can sign in
+const { data: salesAgents } = await useAsyncData<{ id: string; full_name: string | null; email: string }[]>("admin-automation-agents", async () => {
+  const { data } = await supabase.from("profiles").select("id, full_name, email").eq("is_sales_agent", true).eq("is_active", true).eq("can_login", true).order("full_name");
+  return (data ?? []) as { id: string; full_name: string | null; email: string }[];
+});
+const agentItems = computed(() => (salesAgents.value ?? []).map((a) => ({ label: a.full_name || a.email, value: a.id })));
+const actionItems = computed(() => (["unassign", "reassign"] as const).map((a) => ({ label: t(`admin.automation.actions.${a}`), value: a })));
+const methodItems = computed(() => (["round_robin", "least_loaded"] as const).map((m) => ({ label: t(`admin.automation.methods.${m}`), value: m })));
+// the agents a rule would choose from (a chosen one who is no longer a sales agent does not count)
+const poolOf = (row: RuleRow) => (row.reassign_agent_ids.length ? agentItems.value.filter((a) => row.reassign_agent_ids.includes(a.value)) : agentItems.value);
 
 const pipelineItems = computed(() => pipelines.value.map((p) => ({ label: p.name, value: p.id })));
 
@@ -224,6 +243,9 @@ function addRule() {
     after_hours: 24,
     note_condition: "any",
     is_active: true,
+    action: "unassign",
+    reassign_method: "round_robin",
+    reassign_agent_ids: [],
   });
 }
 
@@ -258,6 +280,9 @@ async function save() {
       after_hours: row.after_hours!,
       note_condition: row.note_condition,
       is_active: row.is_active,
+      action: row.action,
+      reassign_method: row.reassign_method,
+      reassign_agent_ids: row.reassign_agent_ids,
     };
     const { data, error } = row.id
       ? await supabase.from("automation_rules").update(body).eq("id", row.id).select().single()
@@ -391,12 +416,30 @@ async function runNow() {
                 <USelect v-model="row.note_condition" :items="conditionItems" value-key="value" class="w-full" />
               </UFormField>
 
+              <!-- what happens to the deal when the rule fires -->
+              <UFormField :label="t('admin.automation.actionLabel')">
+                <USelect v-model="row.action" :items="actionItems" value-key="value" class="w-full" />
+              </UFormField>
+              <div v-if="row.action === 'reassign'" class="space-y-3 rounded-lg bg-muted p-3">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <UFormField :label="t('admin.automation.methodLabel')">
+                    <USelect v-model="row.reassign_method" :items="methodItems" value-key="value" class="w-full" />
+                  </UFormField>
+                  <UFormField :label="t('admin.automation.agentsLabel')">
+                    <USelectMenu v-model="row.reassign_agent_ids" :items="agentItems" value-key="value" multiple :placeholder="t('admin.automation.allAgents', { count: agentItems.length })" class="w-full" />
+                  </UFormField>
+                </div>
+                <p class="text-xs text-muted">{{ t(`admin.automation.methodHints.${row.reassign_method}`) }}</p>
+                <UAlert v-if="poolOf(row).length < 2" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :description="t(poolOf(row).length ? 'admin.automation.oneAgent' : 'admin.automation.noAgents')" />
+                <p class="text-xs text-muted">{{ t("admin.automation.reassignNote") }}</p>
+              </div>
+
               <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
                 <UIcon name="i-lucide-zap" class="size-4 text-primary" />
                 <span>
                   {{ ruleSummary(row) }}
                 </span>
-                <UBadge color="neutral" variant="subtle" class="cds-tag" :label="t('admin.automation.actionUnassign')" />
+                <UBadge color="neutral" variant="subtle" class="cds-tag" :label="row.action === 'reassign' ? t('admin.automation.actionReassign') : t('admin.automation.actionUnassign')" />
               </div>
             </div>
 

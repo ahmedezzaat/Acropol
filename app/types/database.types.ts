@@ -1299,31 +1299,37 @@ export type Database = {
       };
       automation_rules: {
         Row: {
+          reassign_agent_ids: string[];
+          reassign_method: string;
           id: string;
           name: string;
           stage_id: string;
           after_hours: number;
-          action: "unassign";
+          action: "unassign" | "reassign";
           note_condition: "any" | "no_note" | "has_note";
           is_active: boolean;
           created_at: string;
         };
         Insert: {
+          reassign_agent_ids?: string[];
+          reassign_method?: string;
           id?: string;
           name: string;
           stage_id: string;
           after_hours: number;
-          action?: "unassign";
+          action?: "unassign" | "reassign";
           note_condition?: "any" | "no_note" | "has_note";
           is_active?: boolean;
           created_at?: string;
         };
         Update: {
+          reassign_agent_ids?: string[];
+          reassign_method?: string;
           id?: string;
           name?: string;
           stage_id?: string;
           after_hours?: number;
-          action?: "unassign";
+          action?: "unassign" | "reassign";
           note_condition?: "any" | "no_note" | "has_note";
           is_active?: boolean;
           created_at?: string;
