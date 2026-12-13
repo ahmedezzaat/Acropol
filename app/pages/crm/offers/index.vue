@@ -45,6 +45,7 @@ const shown = computed(() => {
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
+          <UButton v-if="hasPermission('crm_offers', 'view_cost')" to="/crm/offers/catalog" color="neutral" variant="outline" icon="i-lucide-boxes" :label="t('offers.catalog.title')" />
           <UButton v-if="hasPermission('crm_offers', 'configure')" to="/crm/offers/settings" color="neutral" variant="outline" icon="i-lucide-sliders-horizontal" :label="t('offers.settings')" />
           <UButton v-if="hasPermission('crm_offers', 'create')" to="/crm/offers/new" icon="i-lucide-plus" :label="t('offers.new')" />
         </template>

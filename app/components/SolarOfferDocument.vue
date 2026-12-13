@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The printed On-Grid Solar PV offer: six A4 pages. English, left to right; the client's name may be Arabic.
+// The printed On-Grid Solar PV offer: eight A4 pages (the company and its clients come from the company profile). English, left to right; the client's name may be Arabic.
 const props = defineProps<{ data: SolarOfferData; refNo: string }>();
 
 const d = computed(() => props.data);
@@ -11,7 +11,7 @@ const lines = computed(() => solarPriceLines(d.value));
 const money = (n: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n);
 const down = computed(() => Math.round(d.value.total * d.value.downPaymentPct) / 100);
 const phone = "+2 0100 203 8000";
-const address = "20 A Obour Buildings, Salah Salem St., Heliopolis, Cairo";
+const address = "20-B Obour Buildings, Salah Salem St., Heliopolis, Cairo";
 
 const flow = computed(() => [
   { t: "PV modules", s: `${d.value.panels} × ${d.value.panelWp} Wp`, c: "sun" },
@@ -94,10 +94,46 @@ const panels = [
       <div class="contact">{{ address }} · {{ phone }} · www.acropol.com.eg</div>
     </section>
 
-    <!-- 2: the system -->
+    <!-- 2: the company -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>01</i><h2>Your system at a glance</h2></div>
+      <div class="title"><i>01</i><h2>Why Acropol</h2></div>
+      <div class="content">
+        <p class="lead">Acropol has been building renewable energy systems since 2006: solar PV, solar pumping and solar water heating, with sales and service in more than 9 countries. We choose components for quality, durability and reliability, and stand behind them with trained engineers and after-sales service.</p>
+        <div class="kpis">
+          <div><b>2006</b><span>Founded in Cairo</span></div>
+          <div><b>9+</b><span>Countries of sales &amp; service</span></div>
+          <div><b>6,000+</b><span>Solar water heaters installed</span></div>
+          <div><b>17,000+</b><span>m² of solar collectors</span></div>
+        </div>
+        <h3><em />Some of our solar PV projects</h3>
+        <figure class="shot"><img src="/offer/aswan-100kwp.jpg" alt="" /><figcaption><b>100 kWp</b> On-Grid · Aswan Governorate</figcaption></figure>
+        <div class="shots">
+          <figure class="shot"><img src="/offer/pgesco-10kwp.jpg" alt="" /><figcaption><b>10 kWp</b> On-Grid · PGESCo</figcaption></figure>
+          <figure class="shot"><img src="/offer/farm-10kwp.jpg" alt="" /><figcaption><b>10 kWp</b> On-Grid · Olive farm</figcaption></figure>
+        </div>
+        <p class="note">Also: 46.97 kWp building-integrated system for Union National Bank Egypt, and solar pumping stations up to 80 kWp in Toshka, Al Wahat, Minia and Sinai. Maintenance line: +2 0100 793 5000.</p>
+      </div>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">2 / 8</span></footer>
+    </section>
+
+    <!-- 3: clients -->
+    <section class="sq-page">
+      <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
+      <div class="title"><i>02</i><h2>Clients who trust us</h2></div>
+      <div class="content">
+        <h3><em />Hotels &amp; resorts</h3>
+        <img class="logos" src="/offer/clients-hotels.jpg" alt="" />
+        <h3><em />Business, health &amp; government</h3>
+        <img class="logos" src="/offer/clients-business.jpg" alt="" />
+      </div>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">3 / 8</span></footer>
+    </section>
+
+    <!-- 4: the system -->
+    <section class="sq-page">
+      <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
+      <div class="title"><i>03</i><h2>Your system at a glance</h2></div>
       <div class="content">
         <p class="lead">Thank you for considering Acropol. This offer sets out the system we propose for you, what it includes, and its price. We would be glad to answer any question.</p>
         <div class="kpis">
@@ -119,28 +155,28 @@ const panels = [
           <tbody><tr v-for="r in description" :key="r[0]"><td>{{ r[0] }}</td><td>{{ r[1] }}</td></tr></tbody>
         </table>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">2 / 6</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">4 / 8</span></footer>
     </section>
 
-    <!-- 3: bill of quantities -->
+    <!-- 5: bill of quantities -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>02</i><h2>Bill of quantities</h2></div>
+      <div class="title"><i>04</i><h2>Bill of quantities</h2></div>
       <div class="content">
-        <table class="boq">
+        <table class="boq" :class="{ dense: d.boq.length > 12 }">
           <thead><tr><th>Component</th><th>Brand</th><th>Specification</th><th>Qty</th><th>Origin</th><th>Warranty</th></tr></thead>
           <tbody>
             <tr v-for="r in d.boq" :key="r.key"><td>{{ r.component }}</td><td>{{ r.brand }}</td><td>{{ r.spec }}</td><td>{{ r.qty ?? 0 }} {{ r.unit }}</td><td>{{ r.origin }}</td><td>{{ r.warranty }}</td></tr>
           </tbody>
         </table>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">3 / 6</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">5 / 8</span></footer>
     </section>
 
-    <!-- 4: scope and warranty -->
+    <!-- 6: scope and warranty -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>03</i><h2>Scope of work &amp; warranty</h2></div>
+      <div class="title"><i>05</i><h2>Scope of work &amp; warranty</h2></div>
       <div class="content">
         <table class="scope">
           <thead><tr><th>Work</th><th>Description</th><th>Included</th></tr></thead>
@@ -157,19 +193,19 @@ const panels = [
           <div v-for="w in warranty" :key="w.t"><b>{{ w.n }}<small>{{ w.u }}</small></b><span>{{ w.t }}</span></div>
         </div>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">4 / 6</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">6 / 8</span></footer>
     </section>
 
-    <!-- 5: price -->
+    <!-- 7: price -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>04</i><h2>Your investment</h2></div>
+      <div class="title"><i>06</i><h2>Your investment</h2></div>
       <div class="content">
         <table class="fin">
           <thead><tr><th>#</th><th>Item</th><th>Description</th><th>Qty</th></tr></thead>
           <tbody><tr v-for="(l, i) in lines" :key="i"><td>{{ i + 1 }}</td><td>{{ l.item }}</td><td>{{ l.description }}</td><td>{{ l.qty }}</td></tr></tbody>
         </table>
-        <div class="total"><div><span>Total price</span><small>Excluding VAT</small></div><b>{{ money(d.total) }}<small>EGP</small></b></div>
+        <div class="total"><div><span>Total price</span><small>{{ d.vatIncluded ? `Including ${d.vatPct ?? 14}% VAT` : "Excluding VAT" }}</small></div><b>{{ money(d.total) }}<small>EGP</small></b></div>
         <h3><em />Payment terms</h3>
         <div class="pay">
           <div class="a"><b>{{ d.downPaymentPct }}%</b><span>Down payment</span><strong>{{ money(down) }} EGP</strong></div>
@@ -177,13 +213,13 @@ const panels = [
         </div>
         <p class="note">This offer is valid for {{ d.validityDays }} days from {{ date }} (until {{ until }}).</p>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">5 / 6</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">7 / 8</span></footer>
     </section>
 
-    <!-- 6: conditions and acceptance -->
+    <!-- 8: conditions and acceptance -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>05</i><h2>Conditions &amp; acceptance</h2></div>
+      <div class="title"><i>07</i><h2>Conditions &amp; acceptance</h2></div>
       <div class="content">
         <p class="lead">This offer is preliminary and budgetary. It is based on data provided by the client, with general installation and supply conditions.</p>
         <div class="cols">
@@ -203,7 +239,7 @@ const panels = [
         </div>
         <div class="thanks"><b>Let the sun pay part of your bill.</b><span>Acropol Renewable Energy Solutions S.A.E · {{ address }}, Egypt</span></div>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">6 / 6</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">8 / 8</span></footer>
     </section>
   </div>
 </template>
@@ -265,7 +301,8 @@ const panels = [
   & .war b { display: block; font-size: 21pt; color: #1e9bd7; line-height: 1.2; }
   & .war b small { font-size: 8.5pt; margin-left: 1mm; color: #6b7a8f; font-weight: 700; }
   & .war span { font-size: 8.5pt; color: #43536a; line-height: 1.4; display: block; margin-top: 1.5mm; }
-  & .fin td { padding: 1.3mm 2.5mm; font-size: 9pt; }
+  & .fin td { padding: 1.05mm 2.5mm; font-size: 9pt; }
+  & .boq.dense td { padding: 2.1mm 2.2mm; }
   & .fin td:first-child { color: #8796aa; width: 8mm; }
   & .fin td:last-child { text-align: right; white-space: nowrap; }
   & .total { display: flex; justify-content: space-between; align-items: center; background: #0b2e57; color: #fff; border-radius: 3mm; padding: 5mm 7mm; margin-top: 5mm; border-left: 2.5mm solid #f5a623; }
@@ -280,6 +317,12 @@ const panels = [
   & .pay b { font-size: 16pt; color: #0b2e57; margin-right: 2mm; }
   & .pay span { color: #43536a; }
   & .pay strong { display: block; color: #0b2e57; }
+  & figure.shot { position: relative; }
+  & figure.shot img { display: block; width: 100%; height: auto; border-radius: 2.5mm; }
+  & figure.shot figcaption { font-size: 8.5pt; color: #43536a; padding-top: 1mm; }
+  & figure.shot figcaption b { color: #0b2e57; }
+  & .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
+  & img.logos { display: block; width: 100%; height: auto; border-radius: 3mm; }
   & .note { margin-top: 4mm; font-size: 9pt; color: #6b7a8f; }
   & .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 6mm; }
   & .box { border-radius: 3mm; padding: 5mm; background: #f6f9fc; border-top: 1.4mm solid; }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The quotation module's configuration: prices, inverter table, bill of quantities rules, defaults, warranty and texts.
+// The quotation module's configuration: VAT and rounding, the offer's lines and quantity rules, defaults, warranty and texts.
 // Saved offers keep their own copy, so changing something here only affects new ones.
 definePageMeta({ layout: "dashboard", crmPermission: { module: "crm_offers", action: "configure" } });
 
 const { t } = useI18n();
 const toast = useToast();
+const { hasPermission } = usePermissions();
 const supabase = useSupabaseClient<any>();
 useHead({ title: computed(() => t("offers.settings")) });
 
@@ -12,8 +13,15 @@ const { data: saved, refresh } = await useSolarSettings();
 const s = ref<SolarSettings | null>(null);
 const excludes = ref("");
 const prerequisites = ref("");
+const sizes = ref("");
 function reset() {
   s.value = saved.value ? (JSON.parse(JSON.stringify(saved.value)) as SolarSettings) : null;
+  if (s.value) {
+    s.value.lines ??= []; // before the database update there are none
+    s.value.margins ??= {};
+    s.value.margins.on_grid ??= [];
+  }
+  sizes.value = s.value?.quickSizes?.join(", ") ?? "";
   excludes.value = s.value?.excludes.join("\n") ?? "";
   prerequisites.value = s.value?.prerequisites.join("\n") ?? "";
 }
@@ -29,14 +37,11 @@ function removeAt(list: unknown[], i: number) {
 }
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 
-function addPrice() {
-  s.value?.prices.push({ kwp: 0, price: 0 });
-}
-function addInverter() {
-  s.value?.inverters.push({ maxKwp: 0, model: "", kw: 0, strings: 2, combinerBreaker: "", acCable: "", acBreaker: "" });
+function addMargin() {
+  s.value?.margins?.on_grid?.push({ maxKwp: 0, pct: 25 });
 }
 function addItem() {
-  s.value?.items.push({ key: `item-${Date.now()}`, component: "", brand: "", spec: "", unit: "pcs", origin: "", warranty: "1 year", basis: "fixed", qty: 1 });
+  s.value?.lines.push({ key: `item-${Date.now()}`, component: "", basis: "fixed", qty: 1, print: true });
 }
 function addScope() {
   s.value?.scope.push({ work: "", description: "", included: true });
@@ -48,17 +53,18 @@ async function save() {
   if (!x || saving.value) return;
   const data: SolarSettings = {
     ...x,
-    prices: x.prices.filter((p) => Number(p.kwp) > 0 && Number(p.price) > 0).map((p) => ({ kwp: Number(p.kwp), price: Number(p.price) })).sort((a, b) => a.kwp - b.kwp),
-    inverters: x.inverters.filter((i) => i.model.trim() && Number(i.maxKwp) > 0).map((i) => ({ ...i, maxKwp: Number(i.maxKwp), kw: Number(i.kw), strings: Number(i.strings) })),
-    items: x.items.filter((i) => i.component.trim()).map((i) => ({ ...i, qty: Number(i.qty) || 0 })),
+    margins: { ...x.margins, on_grid: (x.margins?.on_grid ?? []).map((m) => ({ maxKwp: Number(m.maxKwp), pct: Number(m.pct) })).filter((m) => m.maxKwp > 0 && m.pct >= 0).sort((a, b) => a.maxKwp - b.maxKwp) },
+    quickSizes: sizes.value.split(/[,،\s]+/).map(Number).filter((n) => n > 0).sort((a, b) => a - b),
+    lines: x.lines.filter((i) => i.component.trim()).map((i) => ({ ...i, qty: Number(i.qty) || 0 })),
     scope: x.scope.filter((i) => i.work.trim()),
     excludes: lines(excludes.value),
     prerequisites: lines(prerequisites.value),
-    panelWp: Number(x.panelWp),
+    vatPct: Math.max(0, Number(x.vatPct) || 0),
+    priceRounding: Math.max(0, Number(x.priceRounding) || 0),
     validityDays: Number(x.validityDays),
     downPaymentPct: Math.min(100, Math.max(0, Number(x.downPaymentPct))),
   };
-  if (!data.panelWp || !data.inverters.length || !data.items.length) {
+  if (!data.lines.some((l) => l.key === "panels") || !data.lines.some((l) => l.key === "inverter")) {
     toast.add({ title: t("offers.settingsIncomplete"), color: "error" });
     return;
   }
@@ -93,25 +99,33 @@ async function save() {
     <template #body>
       <UAlert v-if="!s" color="error" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.noSettings')" />
       <div v-else class="max-w-5xl space-y-4">
-        <!-- prices -->
+        <!-- pricing: the costs and margins live in the catalog -->
         <section class="kords-card space-y-3 p-4">
-          <h3 class="font-semibold text-highlighted">{{ t("offers.prices") }}</h3>
-          <div v-for="(p, i) in s.prices" :key="i" class="flex flex-wrap items-end gap-2">
-            <UFormField :label="t('offers.size')"><UInput v-model.number="p.kwp" type="number" step="0.5" class="w-28" /></UFormField>
-            <UFormField :label="t('offers.price')"><UInput v-model.number="p.price" type="number" class="w-40" /></UFormField>
-            <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeAt(s.prices, i)" />
+          <h3 class="font-semibold text-highlighted">{{ t("offers.pricing") }}</h3>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <UFormField :label="t('offers.vatPct')"><UInput v-model.number="s.vatPct" type="number" min="0" class="w-full" /></UFormField>
+            <UFormField :label="t('offers.rounding')" :help="t('offers.roundingHint')"><UInput v-model.number="s.priceRounding" type="number" min="0" class="w-full" /></UFormField>
           </div>
-          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.addPrice')" @click="addPrice" />
-          <UCheckbox v-model="s.allowPriceEdit" :label="t('offers.allowPriceEdit')" />
+          <UButton v-if="hasPermission('crm_offers', 'view_cost')" to="/crm/offers/catalog" color="neutral" variant="outline" size="sm" icon="i-lucide-boxes" :label="t('offers.catalog.title')" />
+        </section>
+
+        <!-- margin by station size -->
+        <section class="kords-card space-y-3 p-4">
+          <h3 class="font-semibold text-highlighted">{{ t("offers.margins") }}</h3>
+          <p class="text-xs text-muted">{{ t("offers.marginsHint") }}</p>
+          <div v-for="(m, i) in s.margins!.on_grid" :key="i" class="flex flex-wrap items-end gap-2">
+            <UFormField :label="t('offers.upTo')"><UInput v-model.number="m.maxKwp" type="number" min="0" step="any" class="w-32" /></UFormField>
+            <UFormField :label="t('offers.marginPct')"><UInput v-model.number="m.pct" type="number" min="0" step="any" class="w-32" /></UFormField>
+            <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeAt(s.margins!.on_grid!, i)" />
+          </div>
+          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.addMargin')" @click="addMargin" />
+          <UFormField :label="t('offers.quickSizes')" :help="t('offers.quickSizesHint')"><UInput v-model="sizes" class="w-full sm:w-80" dir="ltr" /></UFormField>
         </section>
 
         <!-- defaults -->
         <section class="kords-card space-y-3 p-4">
           <h3 class="font-semibold text-highlighted">{{ t("offers.defaults") }}</h3>
           <div class="grid gap-3 sm:grid-cols-3">
-            <UFormField :label="t('offers.panelBrand')"><UInput v-model="s.panelBrand" class="w-full" /></UFormField>
-            <UFormField :label="t('offers.panelWp')"><UInput v-model.number="s.panelWp" type="number" class="w-full" /></UFormField>
-            <UFormField :label="t('offers.inverterBrand')"><UInput v-model="s.inverterBrand" class="w-full" /></UFormField>
             <UFormField :label="t('offers.validity')"><UInput v-model.number="s.validityDays" type="number" class="w-full" /></UFormField>
             <UFormField :label="t('offers.downPayment')"><UInput v-model.number="s.downPaymentPct" type="number" class="w-full" /></UFormField>
           </div>
@@ -125,39 +139,19 @@ async function save() {
           </div>
         </section>
 
-        <!-- inverters -->
-        <section class="kords-card space-y-3 p-4">
-          <h3 class="font-semibold text-highlighted">{{ t("offers.inverterTable") }}</h3>
-          <div v-for="(inv, i) in s.inverters" :key="i" class="flex flex-wrap items-end gap-2 border-b border-default pb-3" dir="ltr">
-            <UFormField :label="t('offers.upTo')"><UInput v-model.number="inv.maxKwp" type="number" step="0.5" class="w-24" /></UFormField>
-            <UFormField :label="t('offers.model')"><UInput v-model="inv.model" class="w-40" /></UFormField>
-            <UFormField label="kW"><UInput v-model.number="inv.kw" type="number" class="w-20" /></UFormField>
-            <UFormField label="Strings"><UInput v-model.number="inv.strings" type="number" class="w-20" /></UFormField>
-            <UFormField label="DC MCCB"><UInput v-model="inv.combinerBreaker" class="w-24" /></UFormField>
-            <UFormField label="AC cable"><UInput v-model="inv.acCable" class="w-36" /></UFormField>
-            <UFormField label="AC MCCB"><UInput v-model="inv.acBreaker" class="w-24" /></UFormField>
-            <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeAt(s.inverters, i)" />
-          </div>
-          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.addInverter')" @click="addInverter" />
-        </section>
-
-        <!-- bill of quantities -->
+        <!-- the offer's lines and their quantities -->
         <section class="kords-card space-y-3 p-4">
           <h3 class="font-semibold text-highlighted">{{ t("offers.boqItems") }}</h3>
-          <p class="text-xs text-muted" dir="ltr">{panelBrand} {panelWp} {inverterBrand} {model} {strings} {combinerBreaker} {acCable} {acBreaker}</p>
-          <div v-for="(it, i) in s.items" :key="it.key" class="flex flex-wrap items-end gap-2 border-b border-default pb-3" dir="ltr">
-            <UFormField label="Component"><UInput v-model="it.component" class="w-44" /></UFormField>
-            <UFormField label="Brand"><UInput v-model="it.brand" class="w-52" /></UFormField>
-            <UFormField label="Specification"><UInput v-model="it.spec" class="w-56" /></UFormField>
-            <UFormField label="Unit"><UInput v-model="it.unit" class="w-20" /></UFormField>
-            <UFormField label="Origin"><UInput v-model="it.origin" class="w-28" /></UFormField>
-            <UFormField label="Warranty"><UInput v-model="it.warranty" class="w-48" /></UFormField>
+          <p class="text-xs text-muted">{{ t("offers.boqHint") }}</p>
+          <div v-for="(it, i) in s.lines" :key="it.key" class="flex flex-wrap items-end gap-2 border-b border-default pb-3" dir="ltr">
+            <UFormField label="Component"><UInput v-model="it.component" class="w-56" /></UFormField>
             <UFormField :label="t('offers.rule')"><USelect v-model="it.basis" :items="basisItems" value-key="value" class="w-36" /></UFormField>
-            <UFormField :label="t('offers.qty')"><UInput v-model.number="it.qty" type="number" step="0.05" class="w-24" /></UFormField>
-            <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeAt(s.items, i)" />
+            <UFormField :label="t('offers.qty')"><UInput v-model.number="it.qty" type="number" step="any" class="w-28" /></UFormField>
+            <UCheckbox :model-value="it.print !== false" :label="t('offers.printed')" class="pb-2" @update:model-value="(v: boolean | 'indeterminate') => (it.print = v === true)" />
+            <UButton v-if="it.key !== 'panels' && it.key !== 'inverter'" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeAt(s.lines, i)" />
           </div>
           <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.addItem')" @click="addItem" />
-          <UAlert v-if="s.items.length > 14" color="warning" variant="subtle" :title="t('offers.manyItems')" />
+          <UAlert v-if="s.lines.filter((l) => l.print !== false).length > 14" color="warning" variant="subtle" :title="t('offers.manyItems')" />
         </section>
 
         <!-- scope and terms -->

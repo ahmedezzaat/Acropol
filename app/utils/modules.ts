@@ -120,6 +120,7 @@ export const MODULES: ModuleDef[] = [
           { key: "view", labelKey: "resources.crm_offers.actions.view" },
           { key: "create", labelKey: "resources.crm_offers.actions.create" },
           { key: "view_all", labelKey: "resources.crm_offers.actions.view_all" },
+          { key: "view_cost", labelKey: "resources.crm_offers.actions.view_cost" },
           { key: "configure", labelKey: "resources.crm_offers.actions.configure" },
         ],
       },

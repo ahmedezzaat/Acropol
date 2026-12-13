@@ -14,6 +14,13 @@ const { data: offer, status, refresh } = await useAsyncData(`solar-offer-${id}`,
   const { data } = await supabase.from("solar_quotations").select("id, seq, revision, deal_id, data, attachment_id, created_by, file:deal_attachments(storage_path, file_name)").eq("id", id).maybeSingle();
   return data as { id: string; seq: number; revision: number; deal_id: string; data: SolarOfferData; attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null } | null;
 });
+// the cost of the day it was saved: the rules give it only to those who may see costs
+const { data: cost } = await useAsyncData(`solar-offer-cost-${id}`, async () => {
+  if (!hasPermission("crm_offers", "view_cost")) return null;
+  const { data } = await supabase.from("solar_quotation_costs").select("data").eq("quotation_id", id).maybeSingle();
+  return (data?.data ?? null) as SolarCost | null;
+});
+const money = (n: number) => Math.round(n).toLocaleString("en-US");
 const refNo = computed(() => (offer.value ? solarRef(offer.value.seq, offer.value.revision) : ""));
 // the name the saved PDF gets
 useHead({ title: computed(() => (offer.value ? `${refNo.value} - ${offer.value.data.clientName}` : "")) });
@@ -65,6 +72,7 @@ async function download() {
       <UButton v-if="offer && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
       <UButton v-if="offer" :to="`/crm/deals/${offer.deal_id}`" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t('offers.deal')" />
       <UButton to="/crm/offers" color="neutral" variant="ghost" :label="t('offers.title')" />
+      <p v-if="cost" class="offer-hint">{{ t("offers.costLine", { cost: money(cost.cost), price: money(cost.excl), margin: money(cost.margin) }) }}</p>
     </div>
     <p v-if="status === 'pending'" class="offer-empty">…</p>
     <p v-else-if="!offer" class="offer-empty">{{ t("offers.notFound") }}</p>

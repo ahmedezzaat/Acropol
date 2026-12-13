@@ -60,39 +60,73 @@ watch(
   { immediate: true },
 );
 
-const inverterModel = ref<string | undefined>(old?.inverter.model);
+const boss = computed(() => hasPermission("crm_offers", "configure")); // may type another price or quantity
+const vatIncluded = ref(old?.vatIncluded ?? false);
+const picks = reactive<Record<string, string>>({ ...(old?.picks ?? {}) });
+const qty = reactive<Record<string, number>>({ ...(old?.qty ?? {}) });
+const typedPrice = ref<number | null>(null);
 const kwp = computed(() => Number(form.targetKwp) || 0);
-const autoInverter = computed(() => (settings.value && kwp.value ? solarInverterFor(settings.value.inverters, kwp.value) : null));
-const inverter = computed(() => settings.value?.inverters.find((i) => i.model === inverterModel.value) ?? autoInverter.value);
-const inverterItems = computed(() => (settings.value?.inverters ?? []).map((i) => ({ label: `${i.model} (${i.kw} kW)`, value: i.model })));
-const panels = computed(() => (settings.value ? solarPanels(kwp.value, settings.value.panelWp) : 0));
 
-// quantities follow the rules until one is typed over
-const overrides = reactive<Record<string, number | null>>({});
-const boq = computed<SolarBoqRow[]>(() => {
-  if (!settings.value || !inverter.value || !panels.value) return [];
-  return solarBoq(settings.value, kwp.value, panels.value, inverter.value).map((r) => (r.key in overrides ? { ...r, qty: overrides[r.key]! } : r));
-});
-function setQty(key: string, v: string | number) {
-  overrides[key] = v === "" ? null : Number(v);
+// the database picks the components, the quantities and the price
+const computed_ = ref<SolarComputed | null>(null);
+const calculating = ref(false);
+const failed = ref("");
+let asked = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+async function calculate() {
+  const mine = ++asked;
+  if (!kwp.value) {
+    computed_.value = null;
+    calculating.value = false;
+    return;
+  }
+  const { data, error } = await supabase.rpc("solar_compute", { p_category: "on_grid", p_kwp: kwp.value, p_picks: { ...picks }, p_qty: { ...qty } });
+  if (mine !== asked) return;
+  calculating.value = false;
+  failed.value = error?.message ?? "";
+  computed_.value = (data ?? null) as SolarComputed | null;
 }
-watch(
-  () => form.targetKwp,
-  () => {
-    for (const k of Object.keys(overrides)) delete overrides[k];
-    inverterModel.value = undefined;
-    // the price set for this size, when the configuration has one
-    const set = settings.value ? solarPriceFor(settings.value, kwp.value) : null;
-    form.price = set;
-  },
-);
-const priceLocked = computed(() => settings.value?.allowPriceEdit === false && !hasPermission("crm_offers", "configure"));
-const listPrice = computed(() => (settings.value ? solarPriceFor(settings.value, kwp.value) : null));
+function recalculate() {
+  asked++;
+  calculating.value = !!kwp.value;
+  clearTimeout(timer);
+  timer = setTimeout(calculate, 300);
+}
+watch(kwp, () => {
+  for (const k of Object.keys(qty)) delete qty[k];
+  typedPrice.value = null;
+  recalculate();
+});
+watch(vatIncluded, () => (typedPrice.value = null));
+onMounted(recalculate);
+onBeforeUnmount(() => clearTimeout(timer));
+
+function setSize(q: number) {
+  form.targetKwp = q;
+}
+function pick(key: string, id: string) {
+  picks[key] = id;
+  recalculate();
+}
+function setQty(key: string, v: string | number) {
+  if (v === "") delete qty[key];
+  else qty[key] = Number(v);
+  recalculate();
+}
+function setPrice(v: string | number) {
+  typedPrice.value = v === "" ? null : Number(v);
+}
+
+const autoPrice = computed(() => (computed_.value ? (vatIncluded.value ? computed_.value.incl : computed_.value.excl) : 0));
+const price = computed(() => (boss.value && typedPrice.value !== null ? typedPrice.value : autoPrice.value));
+const incomplete = computed(() => computed_.value?.missing ?? []);
+const money = (n: number) => Math.round(n).toLocaleString("en-US");
 
 const data = computed<SolarOfferData | null>(() => {
   const s = settings.value;
-  const inv = inverter.value;
-  if (!s || !inv || !panels.value) return null;
+  const c = computed_.value;
+  if (!s || !c?.inverter || !c.panels) return null;
+  const actual = solarActualKwp(c.panels, c.panelWp);
   return {
     clientName: form.clientName.trim() || "—",
     targetKwp: kwp.value,
@@ -100,27 +134,35 @@ const data = computed<SolarOfferData | null>(() => {
     date: form.date || today(),
     validityDays: Number(form.validityDays) || 0,
     downPaymentPct: Math.min(100, Math.max(0, Number(form.downPaymentPct) || 0)),
-    total: Number(form.price) || 0,
-    panels: panels.value,
-    panelWp: s.panelWp,
-    panelBrand: s.panelBrand,
-    inverterBrand: s.inverterBrand,
-    inverter: inv,
+    total: price.value,
+    vatIncluded: vatIncluded.value,
+    vatPct: c.vatPct,
+    picks: c.picks,
+    qty: { ...qty },
+    panels: c.panels,
+    panelWp: c.panelWp,
+    panelBrand: c.panelBrand,
+    inverterBrand: c.inverterBrand,
+    inverter: c.inverter,
     warranty: s.warranty,
-    boq: boq.value,
-    designBasis: solarDesignBasis(s, kwp.value, panels.value),
+    boq: c.boq,
+    designBasis: solarDesignBasis(s.lines ?? [], c.boq, kwp.value, actual),
     scope: s.scope,
     prerequisites: s.prerequisites,
-    excludes: s.excludes,
+    excludes: vatIncluded.value ? s.excludes.filter((x) => !/^vat\b/i.test(x)) : s.excludes,
   };
 });
-const tooManyPanels = computed(() => !!inverter.value && panels.value > inverter.value.strings * 8);
+const tooManyPanels = computed(() => !!data.value && data.value.panels > data.value.inverter.strings * 8);
 const missing = computed(() => {
   if (!dealId.value) return t("offers.pickDeal");
   if (!form.clientName.trim()) return t("offers.needClient");
   if (!kwp.value) return t("offers.needSize");
-  if (!inverter.value) return t("offers.noInverter");
-  if (!(Number(form.price) > 0)) return priceLocked.value ? t("offers.noPrice") : t("offers.needPrice");
+  if (calculating.value) return t("offers.calculating");
+  if (failed.value) return failed.value;
+  if (!data.value) return t("offers.noSystem");
+  if (incomplete.value.length && !boss.value) return t("offers.askTechnical");
+  if (incomplete.value.length && typedPrice.value === null) return t("offers.needPrice");
+  if (!(price.value > 0)) return t("offers.needPrice");
   return null;
 });
 
@@ -145,7 +187,7 @@ async function save() {
       offer_date: data.value.date,
       data: data.value,
     })
-    .select("id, seq, revision")
+    .select("id, seq, revision, data")
     .single();
   if (error || !row) {
     saving.value = false;
@@ -155,7 +197,8 @@ async function save() {
   clearNuxtData("solar-offers");
   // the offer is saved; a PDF that fails can still be made from its page
   try {
-    printing.value = { data: data.value, refNo: solarRef(row.seq, row.revision) };
+    // the database's own copy of the quantities and specifications
+    printing.value = { data: row.data as SolarOfferData, refNo: solarRef(row.seq, row.revision) };
     await nextTick();
     const done = await make(printRoot.value!, { id: row.id, dealId: dealId.value!, refNo: printing.value.refNo, client: printing.value.data.clientName, hasFile: false });
     saveBlob(done.blob, done.name);
@@ -197,6 +240,9 @@ async function save() {
             <UFormField :label="t('offers.client')" required>
               <UInput v-model="form.clientName" class="w-full" />
             </UFormField>
+            <div v-if="settings.quickSizes?.length" class="flex flex-wrap gap-2">
+              <UButton v-for="q in settings.quickSizes" :key="q" size="sm" :color="kwp === q ? 'primary' : 'neutral'" :variant="kwp === q ? 'solid' : 'outline'" @click="setSize(q)"><bdi dir="ltr">{{ q }} kWp</bdi></UButton>
+            </div>
             <div class="grid grid-cols-2 gap-3">
               <UFormField :label="t('offers.size')" required>
                 <UInput v-model.number="form.targetKwp" type="number" min="1" step="0.5" class="w-full" />
@@ -205,15 +251,17 @@ async function save() {
                 <USelect v-model="form.mounting" :items="[{ label: t('offers.roof'), value: 'roof' }, { label: t('offers.ground'), value: 'ground' }]" value-key="value" class="w-full" />
               </UFormField>
             </div>
-            <UFormField v-if="kwp" :label="t('offers.inverter')" :error="!inverter ? t('offers.noInverter') : undefined">
-              <USelect :model-value="inverter?.model" :items="inverterItems" value-key="value" class="w-full" @update:model-value="(v: string) => (inverterModel = v)" />
-            </UFormField>
-            <UAlert v-if="tooManyPanels" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.tooManyPanels', { n: panels })" />
+            <UAlert v-if="tooManyPanels" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.tooManyPanels', { n: data?.panels })" />
+            <UAlert v-if="incomplete.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.missingItems', { items: incomplete.join('، ') })" />
           </section>
 
           <section class="kords-card space-y-3 p-4">
-            <UFormField :label="t('offers.price')" required :help="listPrice ? t('offers.listPrice', { price: listPrice.toLocaleString('en-US') }) : kwp ? t('offers.noListPrice') : undefined">
-              <UInput v-model.number="form.price" type="number" min="0" :disabled="priceLocked" class="w-full" />
+            <UFormField :label="t('offers.priceMode')">
+              <USelect v-model="vatIncluded" :items="[{ label: t('offers.exclVat'), value: false }, { label: t('offers.inclVat', { pct: computed_?.vatPct ?? settings.vatPct }), value: true }]" value-key="value" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('offers.price')" :help="boss && typedPrice !== null ? t('offers.priceTyped', { price: money(autoPrice) }) : t('offers.priceAuto')">
+              <UInput v-if="boss" :model-value="(typedPrice ?? (autoPrice || '')) as never" type="number" min="0" class="w-full" @update:model-value="setPrice" />
+              <p v-else class="text-2xl font-bold text-highlighted"><bdi dir="ltr">{{ autoPrice ? money(autoPrice) : "—" }} EGP</bdi></p>
             </UFormField>
             <div class="grid grid-cols-3 gap-3">
               <UFormField :label="t('offers.date')"><DateInput v-model="form.date" /></UFormField>
@@ -222,14 +270,32 @@ async function save() {
             </div>
           </section>
 
-          <section v-if="boq.length" class="kords-card space-y-2 p-4">
-            <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.quantities") }}</h3>
-            <div v-for="r in boq" :key="r.key" class="flex items-center gap-2 text-sm">
-              <span class="min-w-0 flex-1 truncate" dir="ltr">{{ r.component }} <span class="text-muted">· {{ r.spec }}</span></span>
-              <UInput :model-value="(r.qty ?? '') as never" type="number" min="0" size="sm" class="w-24" @update:model-value="(v: string | number) => setQty(r.key, v)" />
-              <span class="w-8 text-xs text-muted">{{ r.unit }}</span>
+          <section v-if="computed_?.lines.length" class="kords-card space-y-3 p-4">
+            <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.components") }}</h3>
+            <div v-for="l in computed_.lines" :key="l.key" class="space-y-1" dir="ltr">
+              <div class="flex items-center gap-2 text-sm">
+                <span class="min-w-0 flex-1 truncate text-start">{{ l.component }} <span class="text-muted">· {{ l.spec || "—" }}</span></span>
+                <UInput v-if="boss" :model-value="(qty[l.key] ?? l.qty) as never" type="number" min="0" size="sm" class="w-24" @change="(e: Event) => setQty(l.key, (e.target as HTMLInputElement).value)" />
+                <span v-else class="w-16 text-end font-medium">{{ l.qty }}</span>
+                <span class="w-10 text-xs text-muted">{{ l.unit }}</span>
+              </div>
+              <USelect v-if="l.options.length > 1" :model-value="l.componentId ?? undefined" :items="l.options.map((o) => ({ label: o.label, value: o.id }))" value-key="value" size="sm" class="w-full" @update:model-value="(v: string) => pick(l.key, v)" />
             </div>
           </section>
+
+          <details v-if="computed_?.cost" class="kords-card p-4 text-sm">
+            <summary class="cursor-pointer font-semibold text-highlighted">{{ t("offers.costTitle") }}</summary>
+            <p class="mt-2">{{ t("offers.costLine", { cost: money(computed_.cost.cost), price: money(computed_.cost.excl), margin: money(computed_.cost.margin) }) }}</p>
+            <p v-if="computed_.cost.stationMargin != null" class="text-muted">{{ t("offers.stationMargin", { pct: computed_.cost.stationMargin }) }}</p>
+            <table class="mt-2 w-full text-xs" dir="ltr">
+              <thead class="text-muted"><tr><th class="text-start">Item</th><th>{{ t("offers.supplier") }}</th><th>{{ t("offers.cost") }}</th><th>{{ t("offers.sell") }}</th></tr></thead>
+              <tbody>
+                <tr v-for="l in computed_.cost.lines" :key="l.key" class="border-t border-default">
+                  <td class="py-1">{{ l.component }} × {{ l.qty }}</td><td class="text-center">{{ l.supplier }}</td><td class="text-end">{{ money(l.cost) }}</td><td class="text-end">{{ money(l.sell) }} <span class="text-muted">({{ l.markup }}%)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
           <p v-if="missing" class="text-sm text-muted">{{ missing }}</p>
         </div>
 

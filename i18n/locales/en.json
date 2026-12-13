@@ -31,37 +31,22 @@
     "mounting": "Mounting",
     "roof": "Rooftop",
     "ground": "Ground",
-    "inverter": "Inverter",
-    "noInverter": "The configuration has no inverter for this size",
     "tooManyPanels": "{n} panels is more than 8 per string. Check with the engineer.",
-    "price": "Price (excl. VAT)",
-    "needPrice": "Enter the price",
-    "noPrice": "No price is set for this size, and prices cannot be typed",
-    "listPrice": "List price: {price}",
-    "noListPrice": "No list price for this size",
+    "price": "Price",
+    "needPrice": "Some items have no price: type the price or complete the catalog",
     "validity": "Validity (days)",
     "downPayment": "Down payment %",
     "quantities": "Quantities",
     "previewHint": "Enter the size to see the preview",
     "noSettings": "The offer configuration is missing (database update not applied)",
-    "prices": "Price list",
-    "addPrice": "Add price",
-    "allowPriceEdit": "The person making an offer may change the price",
     "defaults": "Defaults",
-    "panelBrand": "Panel brand",
-    "panelWp": "Panel power (Wp)",
-    "inverterBrand": "Inverter brand",
     "warranty": "Warranty",
     "wSystem": "System (months)",
     "wPerformance": "Panel performance (years)",
     "wProduct": "Panel product (years)",
     "wInverter": "Inverter (years)",
     "wStructure": "Structure (years)",
-    "inverterTable": "Inverter and breaker table",
-    "upTo": "Up to (kWp)",
-    "model": "Model",
-    "addInverter": "Add inverter",
-    "boqItems": "BOQ items and quantity rules",
+    "boqItems": "Offer lines and quantity rules",
     "rule": "Rule",
     "qty": "Value",
     "addItem": "Add item",
@@ -73,12 +58,102 @@
     "excludes": "Not included",
     "onePerLine": "One per line",
     "settingsSaved": "Configuration saved",
-    "settingsIncomplete": "Panel power, one inverter and one item are needed",
+    "settingsIncomplete": "A panels line and an inverter line are required",
     "basis": {
       "fixed": "Fixed",
       "per_kwp": "Per kWp",
       "per_panel": "Per panel"
-    }
+    },
+    "priceAuto": "Calculated from component costs and margins",
+    "priceTyped": "Calculated price: {price}. Clear the box to go back to it",
+    "missingItems": "No component or price for this size: {items}",
+    "askTechnical": "Ask the technical office to complete the prices",
+    "noSystem": "The catalog has no module or inverter for this size",
+    "priceMode": "Price shown",
+    "exclVat": "Without VAT",
+    "inclVat": "With {pct}% VAT",
+    "components": "Components and quantities",
+    "calculating": "Calculating…",
+    "costTitle": "Cost and margin (not printed)",
+    "cost": "Cost",
+    "sell": "Selling",
+    "margin": "Margin",
+    "supplier": "Supplier",
+    "costLine": "Cost {cost} · price {price} · margin {margin} (without VAT)",
+    "pricing": "Pricing",
+    "vatPct": "VAT %",
+    "rounding": "Round the price up to",
+    "roundingHint": "0 = no rounding",
+    "printed": "Listed in the bill of quantities",
+    "boqHint": "Brand, specification and price come from the catalog. Here: the line's name and quantity.",
+    "catalog": {
+      "title": "Catalog & prices",
+      "components": "Components",
+      "prices": "Supplier prices",
+      "suppliers": "Suppliers",
+      "category": "Category",
+      "categories": "Used in",
+      "cat": {
+        "on_grid": "On-Grid",
+        "off_grid": "Off-Grid",
+        "heaters": "Heaters",
+        "hybrid": "Hybrid",
+        "pumping": "Pumping"
+      },
+      "line": "Line",
+      "all": "All lines",
+      "search": "Search brand or model",
+      "add": "Add component",
+      "edit": "Edit component",
+      "item": "Component",
+      "brand": "Brand",
+      "model": "Model",
+      "spec": "Specification",
+      "unit": "Unit",
+      "origin": "Origin",
+      "warrantyText": "Warranty",
+      "rating": "Breaker (shown in drawing)",
+      "watts": "Module power (Wp)",
+      "kw": "Inverter power (kW)",
+      "strings": "Strings",
+      "minKwp": "Suits from (kWp)",
+      "maxKwp": "to (kWp)",
+      "range": "Sizes",
+      "markup": "Markup on cost %",
+      "vatApplies": "Subject to VAT",
+      "isDefault": "Default choice",
+      "active": "Active",
+      "inactive": "Off",
+      "primary": "Primary",
+      "makePrimary": "Make primary",
+      "noPrimary": "No price",
+      "price": "Supplier price",
+      "includesVat": "Includes VAT",
+      "sellPrice": "Selling, without VAT",
+      "addSupplierPrice": "Add a supplier",
+      "history": "Price changes",
+      "supplierName": "Supplier name",
+      "phone": "Phone",
+      "addSupplier": "Add supplier",
+      "chooseSupplier": "Choose a supplier",
+      "onlyHis": "Only this supplier's components",
+      "saveChanges": "Save changes ({n})",
+      "saved": "Saved",
+      "deleteConfirm": "Delete this component and its prices? Saved offers do not change.",
+      "needFields": "Choose the line, at least one category, and write the brand or specification",
+      "empty": "No components",
+      "allCategories": "All categories",
+      "bySize": "By station size",
+      "markupHint": "Leave empty to take the station's margin"
+    },
+    "margins": "Margin by station size",
+    "marginsHint": "Applies to every component of the station. A component with its own margin in the catalog (like installation) keeps it. Sizes above the last row take its margin.",
+    "upTo": "Up to (kWp)",
+    "marginPct": "Margin %",
+    "addMargin": "Add a size",
+    "quickSizes": "One-click sizes",
+    "quickSizesHint": "Comma separated, like 3, 5, 10, 15, 20",
+    "stationMargin": "Station margin {pct}%"
   },
   "pages": {
     "index": {
@@ -94,12 +169,12 @@
       "title": "@:modules.crm.label"
     },
     "admin": {
-    "whatsappAi": {
-      "title": "WhatsApp assistant"
-    },
-    "leave": {
-      "title": "Leave"
-    },
+      "whatsappAi": {
+        "title": "WhatsApp assistant"
+      },
+      "leave": {
+        "title": "Leave"
+      },
       "title": "@:nav.settings"
     },
     "crm-dashboard": {
@@ -262,7 +337,8 @@
         "view": "View",
         "create": "Create",
         "view_all": "See all offers",
-        "configure": "Configuration and prices"
+        "configure": "Configuration and prices",
+        "view_cost": "See costs and supplier prices"
       }
     },
     "crm_quotes": {
@@ -406,8 +482,12 @@
       "saved": "Settings saved",
       "saveFailed": "Could not save the settings"
     },
-    "whatsappAi": { "title": "WhatsApp assistant" },
-    "leave": { "title": "Leave" },
+    "whatsappAi": {
+      "title": "WhatsApp assistant"
+    },
+    "leave": {
+      "title": "Leave"
+    },
     "users": {
       "title": "Users",
       "newUser": "New user",
@@ -591,10 +671,19 @@
     "automation": {
       "actionReassign": "Give to another sales agent",
       "actionLabel": "What happens to the deal",
-      "actions": {"unassign": "Unassign it", "reassign": "Give it to another sales agent automatically"},
+      "actions": {
+        "unassign": "Unassign it",
+        "reassign": "Give it to another sales agent automatically"
+      },
       "methodLabel": "How to share them",
-      "methods": {"round_robin": "In turns", "least_loaded": "Fewest open deals"},
-      "methodHints": {"round_robin": "Each agent takes a turn, so the work spreads evenly.", "least_loaded": "The agent with the fewest open deals gets it. Note: an agent with no deals gets everything until even with the others."},
+      "methods": {
+        "round_robin": "In turns",
+        "least_loaded": "Fewest open deals"
+      },
+      "methodHints": {
+        "round_robin": "Each agent takes a turn, so the work spreads evenly.",
+        "least_loaded": "The agent with the fewest open deals gets it. Note: an agent with no deals gets everything until even with the others."
+      },
       "agentsLabel": "Agents taking part",
       "allAgents": "All sales agents ({count})",
       "noAgents": "There are no sales agents. Mark users as \"sales agent\" on the users page, otherwise deals stay unassigned.",
@@ -810,32 +899,32 @@
   },
   "crm": {
     "contracts": {
-    "edit": "Edit contract",
-    "editTitle": "Edit contract",
-    "edited": "The contract was updated",
-    "editFailed": "Could not update the contract",
-    "removeFile": "Remove the file",
-    "replaceFile": "The current file will be replaced by this one.",
-    "contractWord": "Contract",
-    "dataTitle": "Contract details",
-    "notFound": "This contract was not found, or you cannot view it.",
-    "lastMaintenance": "Last maintenance",
-    "nextMaintenanceNote": "Next maintenance note",
-    "file": "Contract file",
-    "fileHint": "Optional: the signed copy of the contract.",
-    "fileFailed": "Could not upload or download the contract file",
-    "products": "Products sold",
-    "new": "New contract",
-    "pickCustomer": "Search the customer by name or phone",
-    "noCustomers": "No matching customers",
-    "dealHint": "Optional: this customer's deal that has no contract.",
-    "noDeal": "No deal",
-    "clearDeal": "Remove the deal",
-    "leadTag": "Lead",
-    "convertFailed": "Could not turn the lead into a customer",
-    "notes": "Notes",
-    "created": "The contract was created",
-    "createFailed": "Could not create the contract",
+      "edit": "Edit contract",
+      "editTitle": "Edit contract",
+      "edited": "The contract was updated",
+      "editFailed": "Could not update the contract",
+      "removeFile": "Remove the file",
+      "replaceFile": "The current file will be replaced by this one.",
+      "contractWord": "Contract",
+      "dataTitle": "Contract details",
+      "notFound": "This contract was not found, or you cannot view it.",
+      "lastMaintenance": "Last maintenance",
+      "nextMaintenanceNote": "Next maintenance note",
+      "file": "Contract file",
+      "fileHint": "Optional: the signed copy of the contract.",
+      "fileFailed": "Could not upload or download the contract file",
+      "products": "Products sold",
+      "new": "New contract",
+      "pickCustomer": "Search the customer by name or phone",
+      "noCustomers": "No matching customers",
+      "dealHint": "Optional: this customer's deal that has no contract.",
+      "noDeal": "No deal",
+      "clearDeal": "Remove the deal",
+      "leadTag": "Lead",
+      "convertFailed": "Could not turn the lead into a customer",
+      "notes": "Notes",
+      "created": "The contract was created",
+      "createFailed": "Could not create the contract",
       "agent": "Agent on the contract",
       "value": "Contract value",
       "totalValue": "Total value",
@@ -906,7 +995,9 @@
         "printHint": "Choose \"Save as PDF\" in the print window.",
         "notFound": "The printed contract was not found",
         "fromDealHint": "Make the printed contract (PDF) from the deal's data, and upload the signed contract in this section.",
-        "template": { "heater": "Solar water heater contract" }
+        "template": {
+          "heater": "Solar water heater contract"
+        }
       },
       "delete": "Delete contract",
       "deleteBody": "The contract \"{name}\" and its file will be deleted for good. The customer's products stay on their record as other products, and the deal is untouched.",
@@ -1388,7 +1479,6 @@
       "quoteFiles": "Quote",
       "officeFiles": "Technical office files",
       "requesterFiles": "Files uploaded by the requester",
-      "openDeal": "Open the deal",
       "overdue": "Overdue",
       "note": "Request",
       "confirmSend": "Send",
@@ -2125,8 +2215,18 @@
     "reason": "Reason",
     "myHours": "My working hours",
     "hoursHint": "Attendance and exit",
-    "tabs": { "mine": "My requests", "approve": "Waiting for my approval", "all": "All requests", "balances": "Everyone's balances" },
-    "status": { "pending": "Waiting", "approved": "Approved", "rejected": "Rejected", "cancelled": "Cancelled" },
+    "tabs": {
+      "mine": "My requests",
+      "approve": "Waiting for my approval",
+      "all": "All requests",
+      "balances": "Everyone's balances"
+    },
+    "status": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
     "empty": "No requests",
     "daysCount": "{n} day(s)",
     "hoursCount": "{n} hour(s)",
@@ -2136,8 +2236,29 @@
     "decisionNote": "Note (optional)",
     "employee": "Employee",
     "pendingShort": "{n} waiting",
-    "months": { "1": "January", "2": "February", "3": "March", "4": "April", "5": "May", "6": "June", "7": "July", "8": "August", "9": "September", "10": "October", "11": "November", "12": "December" },
-    "days": { "0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday" },
+    "months": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "days": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
     "errors": {
       "attachment_required": "This type needs a file.",
       "insufficient_balance": "The remaining balance is not enough.",
@@ -2244,7 +2365,7 @@
       "notSupported": "Photos and files can only be sent in phone (WAHA) chats"
     },
     "waAgent": {
-    "cloudTitle": "WhatsApp Cloud API assistant (unknown numbers)",
+      "cloudTitle": "WhatsApp Cloud API assistant (unknown numbers)",
       "title": "WhatsApp agent (phone chats)",
       "mode": "Agent mode",
       "modeHint": "Answers WhatsApp customers connected through WAHA and opens deals.",
@@ -2304,11 +2425,30 @@
     "newSent": "The message was sent",
     "errInvalidPhone": "The phone number is not valid.",
     "errNotOnWhatsapp": "This number is not on WhatsApp.",
-    "kind": { "lead": "Lead", "customer": "Customer" },
+    "kind": {
+      "lead": "Lead",
+      "customer": "Customer"
+    },
     "unreadCount": "{count} unread",
     "viaPhone": "Through the company phone (WAHA)",
-    "agentState": { "off": "Assistant is off", "draft": "Assistant suggests replies (drafts)", "auto": "Assistant replies automatically", "paused": "You took over · assistant stopped", "limit": "Assistant reached its reply limit" },
-    "health": { "unreachable": "Cannot reach the WAHA server — new messages may not arrive", "no_session": "There is no WhatsApp session — new messages will not arrive", "not_working": "WhatsApp is not connected (status: {status}) — new messages will not arrive", "wrong_webhook": "WAHA is not sending messages to this site (wrong webhook address) — new messages will not arrive", "silent": "No message has arrived for {ago}. If that is not normal, check the WhatsApp link", "fix": "Fix now", "openSettings": "Open settings", "fixed": "Webhook set", "fixFailed": "Could not set the webhook" },
+    "agentState": {
+      "off": "Assistant is off",
+      "draft": "Assistant suggests replies (drafts)",
+      "auto": "Assistant replies automatically",
+      "paused": "You took over · assistant stopped",
+      "limit": "Assistant reached its reply limit"
+    },
+    "health": {
+      "unreachable": "Cannot reach the WAHA server — new messages may not arrive",
+      "no_session": "There is no WhatsApp session — new messages will not arrive",
+      "not_working": "WhatsApp is not connected (status: {status}) — new messages will not arrive",
+      "wrong_webhook": "WAHA is not sending messages to this site (wrong webhook address) — new messages will not arrive",
+      "silent": "No message has arrived for {ago}. If that is not normal, check the WhatsApp link",
+      "fix": "Fix now",
+      "openSettings": "Open settings",
+      "fixed": "Webhook set",
+      "fixFailed": "Could not set the webhook"
+    },
     "search": "Search by name, number or message text",
     "waitingFor": "Waiting for our reply for {ago}",
     "foundInMessage": "In message:",
@@ -2316,9 +2456,29 @@
     "title": "WhatsApp inbox",
     "empty": "No chats",
     "pick": "Pick a chat to read it",
-    "filter": { "all": "All", "unread": "Unread", "waiting": "Waiting for us", "handed_over": "Needs a person", "qualifying": "Being qualified", "qualified": "Qualified", "archived": "Archived" },
-    "status": { "qualifying": "Being qualified", "qualified": "Qualified", "handed_over": "Needs a person", "known": "Known customer", "closed": "Closed" },
-    "fields": { "name": "Name", "need": "Need", "area": "Area", "timing": "When", "budget": "Budget" },
+    "filter": {
+      "all": "All",
+      "unread": "Unread",
+      "waiting": "Waiting for us",
+      "handed_over": "Needs a person",
+      "qualifying": "Being qualified",
+      "qualified": "Qualified",
+      "archived": "Archived"
+    },
+    "status": {
+      "qualifying": "Being qualified",
+      "qualified": "Qualified",
+      "handed_over": "Needs a person",
+      "known": "Known customer",
+      "closed": "Closed"
+    },
+    "fields": {
+      "name": "Name",
+      "need": "Need",
+      "area": "Area",
+      "timing": "When",
+      "budget": "Budget"
+    },
     "nothingYet": "The assistant has not learned anything yet.",
     "assistant": "Assistant",
     "agent": "Agent",
@@ -2371,7 +2531,14 @@
     "scan1": "Open WhatsApp on the phone.",
     "scan2": "Go to Settings, then Linked devices, then Link a device.",
     "scan3": "Point the camera at the code. The code refreshes by itself.",
-    "status": { "NOT_CREATED": "Not created", "STOPPED": "Stopped", "STARTING": "Starting", "SCAN_QR_CODE": "Waiting for the scan", "WORKING": "Connected", "FAILED": "Connection failed" },
+    "status": {
+      "NOT_CREATED": "Not created",
+      "STOPPED": "Stopped",
+      "STARTING": "Starting",
+      "SCAN_QR_CODE": "Waiting for the scan",
+      "WORKING": "Connected",
+      "FAILED": "Connection failed"
+    },
     "title": "WhatsApp through WAHA",
     "description": "The server that receives WhatsApp messages and sends them for the WhatsApp inbox in the system.",
     "url": "WAHA server address",
@@ -2400,7 +2567,12 @@
     "me": "me",
     "from": "From {name}",
     "priorityLabel": "Priority",
-    "priority": { "low": "Low", "medium": "Medium", "high": "High", "urgent": "Urgent" },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
     "deadline": "Deadline",
     "customer": "Customer (optional)",
     "customerHint": "Link the task to a customer if it is about one.",
@@ -2409,8 +2581,16 @@
     "clearCustomer": "Remove the customer",
     "note": "Notes",
     "statusLabel": "Status",
-    "status": { "todo": "To do", "in_progress": "In progress", "done": "Done" },
-    "scope": { "mine": "My tasks", "given": "Given to others", "all": "All tasks" },
+    "status": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "done": "Done"
+    },
+    "scope": {
+      "mine": "My tasks",
+      "given": "Given to others",
+      "all": "All tasks"
+    },
     "start": "Start",
     "finish": "Done",
     "reopen": "Reopen",

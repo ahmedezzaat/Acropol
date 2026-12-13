@@ -1,6 +1,6 @@
 // On-Grid Solar PV offers: what the administrator sets, what the sales agent enters, and how one becomes the other.
 // The quantity rules are the ones the company's offers follow (10 m of DC cable per kWp, and so on).
-export interface SolarInverterRule {
+export interface SolarInverter {
   maxKwp: number;
   model: string;
   kw: number;
@@ -10,16 +10,13 @@ export interface SolarInverterRule {
   acBreaker: string;
 }
 export type SolarBasis = "fixed" | "per_kwp" | "per_panel";
-export interface SolarItemRule {
+// one line of the offer: which components fill it is decided by the catalog, how much of it by this rule
+export interface SolarLineRule {
   key: string;
   component: string;
-  brand: string;
-  spec: string;
-  unit: string;
-  origin: string;
-  warranty: string;
   basis: SolarBasis;
   qty: number;
+  print?: boolean; // false: priced, but not listed in the bill of quantities (installation, transport)
 }
 export interface SolarScopeLine {
   work: string;
@@ -27,16 +24,14 @@ export interface SolarScopeLine {
   included: boolean;
 }
 export interface SolarSettings {
-  panelBrand: string;
-  panelWp: number;
-  inverterBrand: string;
   validityDays: number;
   downPaymentPct: number;
-  allowPriceEdit: boolean;
+  vatPct: number;
+  priceRounding: number;
+  margins?: Record<string, { maxKwp: number; pct: number }[]>; // per category: the margin by station size
+  quickSizes?: number[];
   warranty: { systemMonths: number; panelPerformanceYears: number; panelProductYears: number; inverterYears: number; structureYears: number };
-  inverters: SolarInverterRule[];
-  prices: { kwp: number; price: number }[];
-  items: SolarItemRule[];
+  lines: SolarLineRule[];
   scope: SolarScopeLine[];
   prerequisites: string[];
   excludes: string[];
@@ -61,11 +56,15 @@ export interface SolarOfferData {
   validityDays: number;
   downPaymentPct: number;
   total: number;
+  vatIncluded?: boolean; // the total already has VAT in it
+  vatPct?: number;
+  picks?: Record<string, string>; // the component chosen for each line
+  qty?: Record<string, number>; // quantities typed over the rules
   panels: number;
   panelWp: number;
   panelBrand: string;
   inverterBrand: string;
-  inverter: SolarInverterRule;
+  inverter: SolarInverter;
   warranty: SolarSettings["warranty"];
   boq: SolarBoqRow[];
   designBasis: string[];
@@ -74,45 +73,39 @@ export interface SolarOfferData {
   excludes: string[];
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-export const solarPanels = (targetKwp: number, panelWp: number) => (targetKwp > 0 && panelWp > 0 ? Math.max(1, Math.round((targetKwp * 1000) / panelWp)) : 0);
-export const solarActualKwp = (panels: number, panelWp: number) => round2((panels * panelWp) / 1000);
-export const solarDcAc = (kwp: number, inverterKw: number) => (inverterKw ? round2(kwp / inverterKw).toFixed(2) : "—");
-export const solarInverterFor = (rules: SolarInverterRule[], targetKwp: number) =>
-  [...rules].sort((a, b) => a.maxKwp - b.maxKwp).find((r) => targetKwp <= r.maxKwp) ?? null;
-
-// the price set for a system size, if there is one
-export const solarPriceFor = (s: SolarSettings, targetKwp: number) => s.prices.find((p) => Number(p.kwp) === targetKwp)?.price ?? null;
-
-export function solarBoq(s: SolarSettings, targetKwp: number, panels: number, inv: SolarInverterRule): SolarBoqRow[] {
-  const values: Record<string, string> = {
-    panelBrand: s.panelBrand,
-    panelWp: String(s.panelWp),
-    inverterBrand: s.inverterBrand,
-    model: inv.model,
-    strings: String(inv.strings),
-    combinerBreaker: inv.combinerBreaker,
-    acCable: inv.acCable,
-    acBreaker: inv.acBreaker,
-  };
-  const fill = (t: string) => t.replace(/\{(\w+)\}/g, (all, k: string) => values[k] ?? all);
-  return s.items.map((i) => ({
-    key: i.key,
-    component: i.component,
-    brand: fill(i.brand),
-    spec: fill(i.spec),
-    qty: i.basis === "per_kwp" ? Math.round(targetKwp * i.qty) : i.basis === "per_panel" ? round2(panels * i.qty) : i.qty,
-    unit: i.unit,
-    origin: i.origin,
-    warranty: i.warranty,
-  }));
+// what solar_compute() answers; "cost" only for those who may see costs
+export interface SolarComputed {
+  lines: { key: string; component: string; componentId: string | null; qty: number; unit: string; spec: string; options: { id: string; label: string }[] }[];
+  boq: SolarBoqRow[];
+  picks: Record<string, string>;
+  missing: string[];
+  panels: number;
+  panelWp: number;
+  panelBrand: string;
+  inverterBrand: string;
+  inverter: SolarInverter | null;
+  vatPct: number;
+  excl: number;
+  incl: number;
+  cost?: SolarCost;
+}
+export interface SolarCost {
+  lines: { key: string; component: string; item: string; qty: number; supplier: string; unitCost: number; cost: number; markup: number; sell: number }[];
+  cost: number;
+  excl: number;
+  margin: number;
+  stationMargin?: number;
 }
 
-export function solarDesignBasis(s: SolarSettings, targetKwp: number, panels: number): string[] {
-  const rates = s.items
-    .filter((i) => i.basis !== "fixed" && i.key !== "panels" && i.key !== "earth4")
-    .map((i) => `${i.component} ${i.qty} ${i.unit} per ${i.basis === "per_kwp" ? "kWp" : "module"}`);
-  return [`Design target ${targetKwp} kWp; actual ${solarActualKwp(panels, s.panelWp)} kWp`, "Maximum 8 modules per string", "Maximum DC/AC ratio 1.25", ...rates, "Grid-tied with net-metering"];
+const round2 = (n: number) => Math.round(n * 100) / 100;
+export const solarActualKwp = (panels: number, panelWp: number) => round2((panels * panelWp) / 1000);
+export const solarDcAc = (kwp: number, inverterKw: number) => (inverterKw ? round2(kwp / inverterKw).toFixed(2) : "—");
+
+export function solarDesignBasis(rules: SolarLineRule[], boq: SolarBoqRow[], targetKwp: number, actualKwp: number): string[] {
+  const rates = rules
+    .filter((r) => r.basis !== "fixed" && ["dc", "tray"].includes(r.key))
+    .map((r) => `${r.component} ${round2(r.qty)} ${boq.find((b) => b.key === r.key)?.unit ?? ""} per ${r.basis === "per_kwp" ? "kWp" : "module"}`);
+  return [`Design target ${targetKwp} kWp; actual ${actualKwp} kWp`, "Maximum 8 modules per string", "Maximum DC/AC ratio 1.25", ...rates, "Grid-tied with net-metering"];
 }
 
 // the short list on the price page, from the same quantities
@@ -122,6 +115,11 @@ export function solarPriceLines(d: SolarOfferData): { item: string; description:
     { item: "Installation & mobilisation", description: "System installation and delivery", qty: "1 set" },
   ];
 }
+
+// catalog lines of the categories that have no offer yet (hybrid, off-grid, pumping)
+export const CATALOG_EXTRA_SLOTS = { battery: "Battery", battery_bdu: "Battery control unit", battery_expand: "Battery expansion", reactor: "AC output reactor", dc_breaker: "DC breaker", fuse: "Fuses", spd: "Surge protection" } as const;
+export const CATALOG_CATEGORIES = ["on_grid", "off_grid", "hybrid", "pumping", "heaters"] as const;
+export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 
 export const solarRef = (seq: number | null | undefined, revision = 0) => (seq ? `PV-${seq}${revision ? ` R${revision}` : ""}` : "PV-—");
 export const solarValidUntil = (date: string, days: number) => {
