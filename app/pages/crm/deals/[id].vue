@@ -277,6 +277,14 @@ const canPushToCs = computed(() => currentStage.value?.system_key === "won" && !
 const pushOpen = ref(false);
 const canOpenBoard = computed(() => !!subPipeline.value && (hasPermission("crm_work", "view") || hasPermission("crm_work", subPipeline.value.id)));
 const sendingToWork = ref(false);
+const { data: dealOffers } = await useAsyncData(
+  `crm-deal-${dealId}-offers`,
+  async () => {
+    const { data } = await (supabase as any).from("solar_quotations").select("id, seq, revision, system_kwp, total, offer_date").eq("deal_id", dealId).order("seq", { ascending: false }).order("revision", { ascending: false });
+    return (data ?? []) as { id: string; seq: number; revision: number; system_kwp: number; total: number; offer_date: string }[];
+  },
+  { default: () => [] },
+);
 // sending asks what is wanted and by when; both are required
 const sendOpen = ref(false);
 const sendNote = ref("");
@@ -1475,7 +1483,21 @@ function isPastDue(iso: string | null) {
               <UButton v-if="canEdit" icon="i-lucide-sticky-note" :label="t('crm.deals.quickNote')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-amber-400 !text-gray-900 hover:!bg-amber-300" @click="focusNote" />
               <UButton v-if="canEdit" icon="i-lucide-calendar-plus" :label="t('crm.deals.timeline.scheduleActivityButton')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-violet-500 !text-white hover:!bg-violet-400 disabled:!opacity-50" :disabled="upcomingActivities.length > 0" @click="openScheduleModal" />
               <UButton v-if="canRequestVisit" icon="i-lucide-map-pin-plus" :label="t('crm.visits.requestFromDeal')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-teal-500 !text-white hover:!bg-teal-400" @click="openVisitModal" />
+              <UButton v-if="canEdit && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?deal=${dealId}`" icon="i-lucide-receipt-text" :label="t('offers.fromDeal')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-indigo-600 !text-white hover:!bg-indigo-500" />
               <UButton v-if="subPipeline && !subItems.length && canSendToWork" icon="i-lucide-send" :label="t('crm.work.send', { name: subPipeline.name })" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-emerald-600 !text-white hover:!bg-emerald-500" @click="openSend" />
+            </div>
+          </section>
+
+          <!-- price offers made for this deal (only the ones this person may see) -->
+          <section v-if="dealOffers.length" class="kords-card space-y-2 p-4 sm:p-5">
+            <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.title") }}</h3>
+            <div v-for="o in dealOffers" :key="o.id" class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="flex flex-wrap items-center gap-2">
+                <bdi dir="ltr" class="font-semibold text-highlighted">{{ solarRef(o.seq, o.revision) }}</bdi>
+                <bdi dir="ltr" class="text-muted">On-Grid {{ o.system_kwp }} kWp · {{ Number(o.total).toLocaleString("en-US") }} EGP</bdi>
+                <span class="text-muted">{{ formatDMY(o.offer_date) }}</span>
+              </span>
+              <UButton :to="`/print/solar-offer/${o.id}`" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t('offers.open')" />
             </div>
           </section>
 

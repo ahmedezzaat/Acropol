@@ -113,6 +113,17 @@ export const MODULES: ModuleDef[] = [
       },
       { key: "crm_quotes", labelKey: "resources.crm_quotes.label", actions: crud("crm_quotes") },
       {
+        // Price offers (On-Grid Solar PV): each person sees their own, a team leader the team's, "view all" all.
+        key: "crm_offers",
+        labelKey: "resources.crm_offers.label",
+        actions: [
+          { key: "view", labelKey: "resources.crm_offers.actions.view" },
+          { key: "create", labelKey: "resources.crm_offers.actions.create" },
+          { key: "view_all", labelKey: "resources.crm_offers.actions.view_all" },
+          { key: "configure", labelKey: "resources.crm_offers.actions.configure" },
+        ],
+      },
+      {
         // Field trips (مأمورية) and inspections (معاينة): requested on a deal,
         // approved by the requester's team leader and then by anyone with
         // "approve" or "view all" here.

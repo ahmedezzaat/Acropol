@@ -1,0 +1,97 @@
+<script setup lang="ts">
+// A saved offer as it prints: "Print / Save as PDF" gives the file to send. /print/solar-offer/<id>
+definePageMeta({ layout: false, crmPermission: { module: "crm_offers" } });
+
+const { t } = useI18n();
+const route = useRoute();
+const toast = useToast();
+const supabase = useSupabaseClient<any>();
+const { hasPermission, loaded, load } = usePermissions();
+if (!loaded.value) await load();
+const id = route.params.id as string;
+
+const { data: offer, status, refresh } = await useAsyncData(`solar-offer-${id}`, async () => {
+  const { data } = await supabase.from("solar_quotations").select("id, seq, revision, deal_id, data, attachment_id, created_by, file:deal_attachments(storage_path, file_name)").eq("id", id).maybeSingle();
+  return data as { id: string; seq: number; revision: number; deal_id: string; data: SolarOfferData; attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null } | null;
+});
+const refNo = computed(() => (offer.value ? solarRef(offer.value.seq, offer.value.revision) : ""));
+// the name the saved PDF gets
+useHead({ title: computed(() => (offer.value ? `${refNo.value} - ${offer.value.data.clientName}` : "")) });
+
+function doPrint() {
+  window.print();
+}
+
+const me = useSupabaseUser();
+const { make } = useSolarFile();
+const busy = ref(false);
+const pdfRoot = ref<HTMLElement | null>(null);
+const drawing = ref(false);
+async function download() {
+  const o = offer.value;
+  if (!o || busy.value) return;
+  busy.value = true;
+  try {
+    // the filed copy, when there is one this person may open
+    if (o.file) {
+      const { data } = await supabase.storage.from("deal-attachments").createSignedUrl(o.file.storage_path, 60, { download: o.file.file_name });
+      if (data?.signedUrl) {
+        window.location.assign(data.signedUrl);
+        busy.value = false;
+        return;
+      }
+    }
+    drawing.value = true;
+    await nextTick();
+    // only the person who made it files it, and only once
+    const mine = o.created_by === me.value?.sub;
+    const done = await make(pdfRoot.value!, { id: o.id, dealId: o.deal_id, refNo: refNo.value, client: o.data.clientName, hasFile: !!o.attachment_id || !mine });
+    saveBlob(done.blob, done.name);
+    if (done.problem) toast.add({ title: t("offers.fileFailed"), description: done.problem, color: "warning" });
+    else if (mine && !o.attachment_id) await refresh();
+  } catch (e) {
+    toast.add({ title: t("offers.fileFailed"), description: (e as Error).message, color: "error" });
+  }
+  drawing.value = false;
+  busy.value = false;
+}
+</script>
+
+<template>
+  <div class="offer-wrap">
+    <div class="offer-toolbar">
+      <UButton icon="i-lucide-download" :label="t('offers.download')" :loading="busy" :disabled="!offer" @click="download" />
+      <UButton icon="i-lucide-printer" color="neutral" variant="outline" :label="t('offers.print')" :disabled="!offer" @click="doPrint" />
+      <UButton v-if="offer && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
+      <UButton v-if="offer" :to="`/crm/deals/${offer.deal_id}`" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t('offers.deal')" />
+      <UButton to="/crm/offers" color="neutral" variant="ghost" :label="t('offers.title')" />
+    </div>
+    <p v-if="status === 'pending'" class="offer-empty">…</p>
+    <p v-else-if="!offer" class="offer-empty">{{ t("offers.notFound") }}</p>
+    <template v-else>
+      <div class="offer-sheet"><SolarOfferDocument :data="offer.data" :ref-no="refNo" /></div>
+      <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true"><SolarOfferDocument :data="offer.data" :ref-no="refNo" /></div>
+    </template>
+  </div>
+</template>
+
+<style>
+.offer-wrap { min-height: 100vh; background: #8b95a3; padding: 16px 0 40px; }
+.offer-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-bottom: 16px; padding: 0 12px; }
+.offer-toolbar > a, .offer-toolbar > button { background-color: #fff; color: #0b2e57; }
+.offer-hint { width: 100%; text-align: center; color: #fff; font-size: 12px; }
+.offer-sheet { width: 210mm; margin: 0 auto; }
+.offer-hidden { position: fixed; top: 0; left: -10000px; }
+.offer-empty { text-align: center; color: #fff; padding: 60px 0; }
+@media screen and (max-width: 820px) {
+  .offer-sheet { zoom: 0.45; }
+}
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff !important; }
+  .offer-wrap { background: #fff; padding: 0; min-height: 0; }
+  .offer-toolbar, .offer-hidden { display: none; }
+  .offer-sheet .sq .sq-page { margin: 0; break-after: page; }
+  .offer-sheet .sq .sq-page:last-child { break-after: auto; }
+}
+</style>

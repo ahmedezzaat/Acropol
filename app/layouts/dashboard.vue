@@ -12,6 +12,7 @@ const resourceRoutes: Record<string, string> = {
   crm_leads: "/crm/leads",
   crm_deals: "/crm/deals",
   crm_quotes: "/crm/quotes",
+  crm_offers: "/crm/offers",
   crm_customers: "/crm/contracts",
   crm_visits: "/crm/visits",
   crm_chats: "/crm/chats",
@@ -20,7 +21,7 @@ const resourceRoutes: Record<string, string> = {
 };
 
 // leads, deals, contracts, visits; anything else keeps its place after them
-const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_customers", "crm_visits"];
+const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_offers", "crm_customers", "crm_visits"];
 
 const route = useRoute();
 
