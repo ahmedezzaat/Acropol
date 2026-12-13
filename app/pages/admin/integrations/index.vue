@@ -559,6 +559,8 @@ const curlExample = computed(
             </div>
           </div>
         </UPageCard>
+
+        <WaLinkSettings />
       </div>
     </template>
   </UDashboardPanel>

@@ -103,6 +103,8 @@ function phoneFrom(payload: WahaPayload, chat: unknown): { digits: string } | { 
 // Every call WAHA makes is noted in a short log (what came, and what the app did), so a message that
 // "does nothing" can be traced from Settings. Writing the note never changes the answer.
 export async function handleWaha(event: H3Event) {
+  // a member of staff's own number (see api/webhooks/wa-link): nothing of it is stored, logged or answered here
+  if (/"session"\s*:\s*"emp_/.test(((await readRawBody(event)) ?? "").slice(0, MAX_BODY_BYTES))) return reply("ignored", { reason: "staff_session" });
   let outcome = "error";
   let detail: string | null = null;
   try {

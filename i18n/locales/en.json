@@ -2776,6 +2776,27 @@
     "closeAs": "Close as",
     "reason": "Reason",
     "saved": "Update recorded",
-    "failed": "The update was not saved"
+    "failed": "The update was not saved",
+    "waAt": "Last WhatsApp {date}"
+  },
+  "waLink": {
+    "title": "Link your WhatsApp",
+    "why": "The company asks you to link your number before using the system.",
+    "keeps": "Recorded: only the date of the last message between you and client numbers in the system.",
+    "never": "Never recorded: any message text, or anything about other numbers.",
+    "scan": "On your phone's WhatsApp: Linked devices, Link a device, then scan the code.",
+    "preparing": "Preparing the code…",
+    "start": "I agree, show the QR code",
+    "settingsTitle": "Staff WhatsApp linking",
+    "settingsHint": "Someone switched on here cannot use the system until they link their number. Only the date of the last message with known clients is kept, never the text. Switching off unlinks it.",
+    "unreachable": "The WhatsApp service cannot be reached; nobody is locked out while it is down.",
+    "search": "Staff name",
+    "linked": "Linked",
+    "notLinked": "Not linked",
+    "saveFailed": "Not saved",
+    "onPhone": "Opened on the same phone? Enter your number to get a code.",
+    "getCode": "Get code",
+    "typeCode": "In WhatsApp: Linked devices, Link a device, Link with phone number, then type the code.",
+    "badPhone": "That phone number is not valid."
   }
 }

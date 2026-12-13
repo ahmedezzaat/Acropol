@@ -15,7 +15,7 @@ export async function getWahaConfig(event: H3Event) {
 }
 
 // A call to WAHA with the saved key. A failure becomes a readable error.
-export async function wahaFetch<T>(event: H3Event, path: string, opts: { method?: "GET" | "POST" | "PUT"; body?: Record<string, unknown>; accept?: string } = {}): Promise<T> {
+export async function wahaFetch<T>(event: H3Event, path: string, opts: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: Record<string, unknown>; accept?: string } = {}): Promise<T> {
   const c = await getWahaConfig(event);
   if (!c.apiKey) throw createError({ statusCode: 400, statusMessage: "WAHA API key is not set (Settings -> Integrations)" });
   try {
