@@ -102,6 +102,11 @@ const panels = [
         <div><span>Project</span><b>{{ d.targetKwp }} kWp On-Grid Solar PV</b></div>
         <div><span>Valid until</span><b>{{ until }}</b></div>
       </div>
+      <div v-if="d.agent" class="agent onCover">
+        <div><span>Your sales contact</span><b dir="auto">{{ d.agent.name }}</b></div>
+        <div v-if="d.agent.phone"><span>Phone</span><b>{{ d.agent.phone }}</b></div>
+        <div v-if="d.agent.email"><span>Email</span><b>{{ d.agent.email }}</b></div>
+      </div>
       <div class="contact">{{ address }} · {{ phone }} · www.acropol.com.eg</div>
     </section>
 
@@ -273,6 +278,15 @@ const panels = [
             <ol><li v-for="x in d.excludes" :key="x">{{ x }}</li></ol>
           </div>
         </div>
+        <template v-if="d.agent">
+          <h3><em />Need help choosing?</h3>
+          <p class="help">Your sales contact can help you choose the solution that suits you best, and answer any question about this offer.</p>
+          <div class="agent">
+            <div><span>Your sales contact</span><b dir="auto">{{ d.agent.name }}</b></div>
+            <div v-if="d.agent.phone"><span>Phone</span><b>{{ d.agent.phone }}</b></div>
+            <div v-if="d.agent.email"><span>Email</span><b>{{ d.agent.email }}</b></div>
+          </div>
+        </template>
         <h3><em />Acceptance</h3>
         <div class="sign">
           <div><b>For the client</b><p>Name</p><p>Signature</p><p>Date</p></div>
@@ -403,6 +417,11 @@ const panels = [
   & .bye .reach span { display: block; font-size: 8pt; text-transform: uppercase; color: #8796aa; }
   & .bye .reach b { display: block; font-size: 12.5pt; color: #0b2e57; }
   & .bye .place { position: absolute; left: 16mm; right: 16mm; bottom: 10mm; font-size: 9pt; color: #6b7a8f; }
+  & .agent { display: flex; flex-wrap: wrap; gap: 3mm 9mm; background: #f6f9fc; border-left: 1.6mm solid #f5a623; border-radius: 2.5mm; padding: 3.5mm 5mm; text-align: left; }
+  & .agent span { display: block; font-size: 7.5pt; text-transform: uppercase; color: #8796aa; }
+  & .agent b { display: block; font-size: 10.5pt; color: #0b2e57; }
+  & .agent.onCover { position: absolute; left: 16mm; right: 16mm; top: 260mm; }
+  & p.help { font-size: 9.5pt; color: #43536a; margin-bottom: 2.5mm; }
   & .note { margin-top: 4mm; font-size: 9pt; color: #6b7a8f; }
   & .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 6mm; }
   & .box { border-radius: 3mm; padding: 5mm; background: #f6f9fc; border-top: 1.4mm solid; }
@@ -424,7 +443,7 @@ const panels = [
   & .hero svg { position: absolute; left: 0; top: 0; width: 210mm; height: 178mm; }
   & .hero .head { position: absolute; left: 16mm; top: 14mm; color: #fff; }
   & .head p { font-size: 15pt; font-weight: 700; color: #cbe6fa; }
-  & .head h1 { font-size: 80pt; line-height: 1.15; font-weight: 700; }
+  & .head h1 { color: #fff; font-size: 80pt; line-height: 1.15; font-weight: 700; }
   & .head h1 small { font-size: 24pt; color: #ffc24d; margin-left: 3mm; }
   & .head .sub { font-size: 10.5pt; font-weight: 400; }
   & .for { position: absolute; left: 16mm; right: 16mm; top: 241mm; display: grid; grid-template-columns: 1.2fr 1.4fr 0.8fr; gap: 6mm; }

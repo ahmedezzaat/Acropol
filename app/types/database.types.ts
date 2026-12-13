@@ -352,6 +352,7 @@ export type Database = {
           is_closed: boolean;
           reason_category: "archive" | "competitor" | null;
           sub_pipeline_id: string | null;
+          update_every_days: number | null
           system_key: "new" | "won" | "competitor" | "archive" | "offer_sent" | null;
           max_stay_days: number | null;
           max_stay_hours: number | null;
@@ -365,6 +366,7 @@ export type Database = {
           is_closed?: boolean;
           reason_category?: "archive" | "competitor" | null;
           sub_pipeline_id?: string | null;
+          update_every_days?: number | null
           system_key?: "new" | "won" | "competitor" | "archive" | "offer_sent" | null;
           max_stay_days?: number | null;
           max_stay_hours?: number | null;
@@ -378,6 +380,7 @@ export type Database = {
           is_closed?: boolean;
           reason_category?: "archive" | "competitor" | null;
           sub_pipeline_id?: string | null;
+          update_every_days?: number | null
           system_key?: "new" | "won" | "competitor" | "archive" | "offer_sent" | null;
           max_stay_days?: number | null;
           max_stay_hours?: number | null;

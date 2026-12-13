@@ -69,6 +69,7 @@ export interface SolarOfferData {
   warranty: SolarSettings["warranty"];
   boq: SolarBoqRow[];
   designBasis: string[];
+  agent?: { name: string; phone: string; email: string }; // the salesperson of the deal, as printed
   savings?: SolarSavings; // only when the client's bill or consumption was entered
   scope: SolarScopeLine[];
   prerequisites: string[];

@@ -23,7 +23,8 @@ export interface AppNotification {
     | "leave_decided"
     | "chat_handover"
     | "work_order_assigned"
-    | "deals_auto_reassigned";
+    | "deals_auto_reassigned"
+    | "deal_hygiene";
   params: Record<string, unknown>;
   is_read: boolean;
   created_at: string;
@@ -105,6 +106,13 @@ export function useNotifications() {
           color: "info" as const,
           text: by ? t("notifications.activityScheduledBy", base) : t("notifications.activityScheduled", base),
           link: `/crm/deals/${p.deal_id}`,
+        };
+      case "deal_hygiene":
+        return {
+          icon: "i-lucide-list-checks",
+          color: "warning" as const,
+          text: t("notifications.dealHygiene", { stale: Number(p.stale ?? 0), overdue: Number(p.overdue ?? 0) }),
+          link: "/crm/follow-up",
         };
       case "deal_unassigned": {
         const rule = String(p.rule_name ?? "");

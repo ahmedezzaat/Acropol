@@ -21,12 +21,13 @@ const { data: from } = await useAsyncData(`solar-from-${fromId}`, async () => {
 interface DealRow {
   id: string;
   title: string;
+  assigned_to: string | null;
   lead: { name: string; company_name: string | null; lead_type: string | null } | null;
   customer: { name: string; company: string | null } | null;
 }
 const { data: deals } = await useAsyncData("solar-offer-deals", () =>
   fetchAll<DealRow>((a, b) =>
-    supabase.from("deals").select("id, title, lead:leads(name, company_name, lead_type), customer:customers(name, company)").order("created_at", { ascending: false }).order("id").range(a, b) as never,
+    supabase.from("deals").select("id, title, assigned_to, lead:leads(name, company_name, lead_type), customer:customers(name, company)").order("created_at", { ascending: false }).order("id").range(a, b) as never,
   ),
 );
 const contactName = (d: DealRow | undefined) => {
@@ -60,6 +61,19 @@ watch(
     if (!old) form.clientName = contactName(deals.value?.find((d) => d.id === dealId.value));
   },
   { immediate: true },
+);
+
+// the deal's salesperson goes on the offer; a deal nobody holds gets whoever is making it
+const me = useSupabaseUser();
+const agentId = computed(() => deals.value?.find((d) => d.id === dealId.value)?.assigned_to ?? me.value?.sub ?? null);
+const { data: agent } = await useAsyncData(
+  "solar-offer-agent",
+  async () => {
+    if (!agentId.value) return null;
+    const { data } = await supabase.from("profiles").select("full_name, phone, email").eq("id", agentId.value).maybeSingle();
+    return data ? { name: (data.full_name ?? "").trim(), phone: (data.phone ?? "").trim(), email: (data.email ?? "").trim() } : null;
+  },
+  { watch: [agentId] },
 );
 
 const boss = computed(() => hasPermission("crm_offers", "configure")); // may type another price or quantity
@@ -158,6 +172,7 @@ const data = computed<SolarOfferData | null>(() => {
     warranty: s.warranty,
     boq: c.boq,
     savings: savings.value,
+    agent: agent.value?.name ? agent.value : undefined,
     designBasis: solarDesignBasis(s.lines ?? [], c.boq, kwp.value, actual),
     scope: s.scope,
     prerequisites: s.prerequisites,
@@ -265,6 +280,7 @@ async function save() {
                 <USelect v-model="form.mounting" :items="[{ label: t('offers.roof'), value: 'roof' }, { label: t('offers.ground'), value: 'ground' }]" value-key="value" class="w-full" />
               </UFormField>
             </div>
+            <UAlert v-if="agent && !agent.phone" color="warning" variant="subtle" icon="i-lucide-phone-off" :title="t('offers.agentNoPhone', { name: agent.name })" />
             <UAlert v-if="tooManyPanels" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.tooManyPanels', { n: data?.panels })" />
             <UAlert v-if="incomplete.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('offers.missingItems', { items: incomplete.join('، ') })" />
           </section>

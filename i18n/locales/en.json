@@ -174,7 +174,8 @@
       "increasesHint": "Each year's increase over the year before.",
       "year": "Year {n}",
       "price": "Price per kWh (EGP)"
-    }
+    },
+    "agentNoPhone": "{name} has no phone number on the system, so none will show on the offer."
   },
   "pages": {
     "index": {
@@ -611,7 +612,8 @@
       "addReason": "Add reason",
       "newReasonDefault": "New reason",
       "reasonsSaved": "Reasons saved",
-      "saveReasonsFailed": "Failed to save reasons"
+      "saveReasonsFailed": "Failed to save reasons",
+      "updateEvery": "Update every (days)"
     },
     "activityTypes": {
       "title": "Activity Types",
@@ -1572,7 +1574,8 @@
       "rejected": "Your {kind} request for {name} on {date} was rejected.",
       "done": "Your {kind} for {name} was marked done.",
       "cancelled": "Your {kind} request for {name} was cancelled."
-    }
+    },
+    "dealHygiene": "Deal follow-up: {stale} need an update, {overdue} past their date"
   },
   "cs": {
     "workOrders": {
@@ -2731,5 +2734,48 @@
       "parts": "{count} parts used",
       "noData": "No spare parts were used in this period."
     }
+  },
+  "followUp": {
+    "title": "Deal follow-up",
+    "hint": "Open deals that have gone past their update period, or whose follow-up date has passed. Talk to the client on WhatsApp and record here what happened.",
+    "refresh": "Refresh",
+    "agent": "Salesperson",
+    "open": "Open",
+    "due": "Need update",
+    "overdue": "Date passed",
+    "noAgent": "Unassigned",
+    "filters": {
+      "due": "All",
+      "overdue": "Date passed",
+      "stale": "Quiet"
+    },
+    "search": "Client name or number",
+    "count": "{n} deals",
+    "empty": "No deals are waiting for an update.",
+    "overdueSince": "Due {date}",
+    "quiet": "Last update {n} days ago",
+    "whatsapp": "Open WhatsApp",
+    "update": "Update",
+    "more": "Show more",
+    "what": "What happened?",
+    "statuses": {
+      "interested": "Still interested",
+      "waiting": "Waiting for reply",
+      "no_reply": "Not answering",
+      "lost": "Lost"
+    },
+    "note": "Short note",
+    "next": "When is the next step?",
+    "in": {
+      "1": "Tomorrow",
+      "3": "In 3 days",
+      "7": "In a week",
+      "14": "In two weeks"
+    },
+    "stage": "Stage",
+    "closeAs": "Close as",
+    "reason": "Reason",
+    "saved": "Update recorded",
+    "failed": "The update was not saved"
   }
 }

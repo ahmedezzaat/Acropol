@@ -16,6 +16,7 @@ interface StageRow {
   system_key: "new" | "won" | "competitor" | "archive" | "offer_sent" | null;
   max_stay_days: number | null;
   max_stay_hours: number | null;
+  update_every_days: number | null;
   // the work pipeline this stage hands a deal to
   sub_pipeline_id: string | null;
 }
@@ -71,7 +72,7 @@ const { data: pipelinePayload, status } = await useAsyncData(`admin-pipeline-${p
       supabase.from("pipelines").select("*").eq("id", pipelineId).single(),
       supabase
         .from("pipeline_stages")
-        .select("id, name, is_closed, reason_category, system_key, max_stay_days, max_stay_hours, sub_pipeline_id")
+        .select("id, name, is_closed, reason_category, system_key, max_stay_days, max_stay_hours, sub_pipeline_id, update_every_days")
         .eq("pipeline_id", pipelineId)
         .order("sort_order"),
       supabase.from("pipeline_stage_reasons").select("*").eq("pipeline_id", pipelineId).order("sort_order"),
@@ -96,6 +97,7 @@ watchEffect(() => {
     system_key: s.system_key,
     max_stay_days: s.max_stay_days,
     max_stay_hours: s.max_stay_hours,
+    update_every_days: s.update_every_days,
     sub_pipeline_id: s.sub_pipeline_id,
   }));
   archiveReasons.value = reasonRows
@@ -128,6 +130,7 @@ function addStage() {
     system_key: null,
     max_stay_days: null,
     max_stay_hours: null,
+    update_every_days: null,
     sub_pipeline_id: null,
   });
 }
@@ -172,6 +175,7 @@ async function saveStages() {
       system_key: stage.system_key,
       max_stay_days: stage.max_stay_days,
       max_stay_hours: stage.max_stay_hours,
+      update_every_days: stage.update_every_days,
       sub_pipeline_id: stage.sub_pipeline_id,
     };
 
@@ -320,6 +324,10 @@ async function deletePipeline() {
                 :placeholder="t('admin.pipelines.reasonCategory')"
                 class="w-56"
               />
+              <div v-if="!stage.is_closed" class="flex items-center gap-1">
+                <span class="text-xs text-muted">{{ t("admin.pipelines.updateEvery") }}</span>
+                <UInputNumber v-model="stage.update_every_days" :min="0" placeholder="7" class="w-24" />
+              </div>
               <div class="flex items-center gap-1">
                 <UInputNumber
                   v-model="stage.max_stay_days"

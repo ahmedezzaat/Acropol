@@ -85,6 +85,9 @@ function moduleLinks(m: (typeof MODULES)[number]): NavigationMenuItem[] {
       .map((b) => ({ label: b.name, to: `/technical-office/${b.id}` }));
   }
   if (m.key !== "crm") return resourceLinks;
+  // the follow-up list sits under the deals it is about
+  const at = resourceLinks.findIndex((l) => l.to === "/crm/deals");
+  if (at >= 0) resourceLinks.splice(at + 1, 0, { label: t("followUp.title"), to: "/crm/follow-up" });
   return [
     { label: t("crm.dashboard.title"), to: "/crm/dashboard" },
     ...resourceLinks,
