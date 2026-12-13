@@ -14,6 +14,7 @@ const s = ref<SolarSettings | null>(null);
 const excludes = ref("");
 const prerequisites = ref("");
 const sizes = ref("");
+const sav = ref(solarSavingsSettings());
 function reset() {
   s.value = saved.value ? (JSON.parse(JSON.stringify(saved.value)) as SolarSettings) : null;
   if (s.value) {
@@ -21,6 +22,7 @@ function reset() {
     s.value.margins ??= {};
     s.value.margins.on_grid ??= [];
   }
+  sav.value = solarSavingsSettings(JSON.parse(JSON.stringify(s.value?.savings ?? {})));
   sizes.value = s.value?.quickSizes?.join(", ") ?? "";
   excludes.value = s.value?.excludes.join("\n") ?? "";
   prerequisites.value = s.value?.prerequisites.join("\n") ?? "";
@@ -37,6 +39,11 @@ function removeAt(list: unknown[], i: number) {
 }
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 
+const num = (v: unknown) => Math.max(0, Number(v) || 0);
+function savingsData(): SolarSavingsSettings {
+  const x = sav.value;
+  return { pricePerKwh: num(x.pricePerKwh), yieldPerKwp: num(x.yieldPerKwp), degradeFirstPct: num(x.degradeFirstPct), degradePct: num(x.degradePct), omPerYear: num(x.omPerYear), increases: x.increases.map((v) => Number(v) || 0) };
+}
 function addMargin() {
   s.value?.margins?.on_grid?.push({ maxKwp: 0, pct: 25 });
 }
@@ -53,6 +60,7 @@ async function save() {
   if (!x || saving.value) return;
   const data: SolarSettings = {
     ...x,
+    savings: savingsData(),
     margins: { ...x.margins, on_grid: (x.margins?.on_grid ?? []).map((m) => ({ maxKwp: Number(m.maxKwp), pct: Number(m.pct) })).filter((m) => m.maxKwp > 0 && m.pct >= 0).sort((a, b) => a.maxKwp - b.maxKwp) },
     quickSizes: sizes.value.split(/[,،\s]+/).map(Number).filter((n) => n > 0).sort((a, b) => a - b),
     lines: x.lines.filter((i) => i.component.trim()).map((i) => ({ ...i, qty: Number(i.qty) || 0 })),
@@ -120,6 +128,26 @@ async function save() {
           </div>
           <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.addMargin')" @click="addMargin" />
           <UFormField :label="t('offers.quickSizes')" :help="t('offers.quickSizesHint')"><UInput v-model="sizes" class="w-full sm:w-80" dir="ltr" /></UFormField>
+        </section>
+
+        <!-- savings and payback -->
+        <section class="kords-card space-y-3 p-4">
+          <h3 class="font-semibold text-highlighted">{{ t("offers.save25.title") }}</h3>
+          <div class="grid gap-3 sm:grid-cols-5">
+            <UFormField :label="t('offers.save25.price')"><UInput v-model.number="sav.pricePerKwh" type="number" min="0" step="any" class="w-full" /></UFormField>
+            <UFormField :label="t('offers.save25.yield')"><UInput v-model.number="sav.yieldPerKwp" type="number" min="0" class="w-full" /></UFormField>
+            <UFormField :label="t('offers.save25.degradeFirst')"><UInput v-model.number="sav.degradeFirstPct" type="number" min="0" step="any" class="w-full" /></UFormField>
+            <UFormField :label="t('offers.save25.degrade')"><UInput v-model.number="sav.degradePct" type="number" min="0" step="any" class="w-full" /></UFormField>
+            <UFormField :label="t('offers.save25.om')"><UInput v-model.number="sav.omPerYear" type="number" min="0" class="w-full" /></UFormField>
+          </div>
+
+          <h4 class="pt-2 text-sm font-semibold text-highlighted">{{ t("offers.save25.increases") }}</h4>
+          <p class="text-xs text-muted">{{ t("offers.save25.increasesHint") }}</p>
+          <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            <UFormField v-for="(_, i) in sav.increases" :key="i" :label="t('offers.save25.year', { n: i + 2 })">
+              <UInput v-model.number="sav.increases[i]" type="number" step="any" class="w-full" />
+            </UFormField>
+          </div>
         </section>
 
         <!-- defaults -->

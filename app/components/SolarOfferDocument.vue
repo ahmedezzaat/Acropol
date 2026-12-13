@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The printed On-Grid Solar PV offer: eight A4 pages (the company and its clients come from the company profile). English, left to right; the client's name may be Arabic.
+// The printed On-Grid Solar PV offer: nine A4 pages (the company, its clients and countries come from the company profile), ten with the savings page. English, left to right; the client's name may be Arabic.
 const props = defineProps<{ data: SolarOfferData; refNo: string }>();
 
 const d = computed(() => props.data);
@@ -12,6 +12,17 @@ const money = (n: number) => new Intl.NumberFormat("en-US", { maximumFractionDig
 const down = computed(() => Math.round(d.value.total * d.value.downPaymentPct) / 100);
 const phone = "+2 0100 203 8000";
 const address = "20-B Obour Buildings, Salah Salem St., Heliopolis, Cairo";
+
+// savings and payback, when the client's bill or consumption was given
+const saved = computed(() => (d.value.savings ? solarSavingsYears(d.value.savings, kwp.value, d.value.total) : null));
+const pages = computed(() => (saved.value ? 10 : 9));
+const countries = [
+  ["", "Egypt"], ["sudan", "Sudan"], ["libya", "Libya"], ["morocco", "Morocco"], ["saudi", "Saudi Arabia"],
+  ["oman", "Oman"], ["lebanon", "Lebanon"], ["gaza", "Palestine (Gaza)"], ["ireland", "Ireland"],
+] as const;
+const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+const barTop = computed(() => Math.max(saved.value?.total ?? 0, d.value.total));
+const milestones = computed(() => saved.value?.years.filter((y) => [1, 2, 3, 5, 10, 15, 20, 25].includes(y.year)) ?? []);
 
 const flow = computed(() => [
   { t: "PV modules", s: `${d.value.panels} × ${d.value.panelWp} Wp`, c: "sun" },
@@ -114,7 +125,7 @@ const panels = [
         </div>
         <p class="note">Also: 46.97 kWp building-integrated system for Union National Bank Egypt, and solar pumping stations up to 80 kWp in Toshka, Al Wahat, Minia and Sinai. Maintenance line: +2 0100 793 5000.</p>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">2 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">2 / {{ pages }}</span></footer>
     </section>
 
     <!-- 3: clients -->
@@ -126,8 +137,12 @@ const panels = [
         <img class="logos" src="/offer/clients-hotels.jpg" alt="" />
         <h3><em />Business, health &amp; government</h3>
         <img class="logos" src="/offer/clients-business.jpg" alt="" />
+        <h3><em />Where we work</h3>
+        <div class="lands">
+          <div v-for="[flag, name] in countries" :key="name"><img v-if="flag" :src="`/offer/flags/${flag}.jpg`" alt="" /><i v-else class="eg" /><span>{{ name }}</span></div>
+        </div>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">3 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">3 / {{ pages }}</span></footer>
     </section>
 
     <!-- 4: the system -->
@@ -155,7 +170,7 @@ const panels = [
           <tbody><tr v-for="r in description" :key="r[0]"><td>{{ r[0] }}</td><td>{{ r[1] }}</td></tr></tbody>
         </table>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">4 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">4 / {{ pages }}</span></footer>
     </section>
 
     <!-- 5: bill of quantities -->
@@ -170,7 +185,7 @@ const panels = [
           </tbody>
         </table>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">5 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">5 / {{ pages }}</span></footer>
     </section>
 
     <!-- 6: scope and warranty -->
@@ -193,7 +208,7 @@ const panels = [
           <div v-for="w in warranty" :key="w.t"><b>{{ w.n }}<small>{{ w.u }}</small></b><span>{{ w.t }}</span></div>
         </div>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">6 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">6 / {{ pages }}</span></footer>
     </section>
 
     <!-- 7: price -->
@@ -213,13 +228,39 @@ const panels = [
         </div>
         <p class="note">This offer is valid for {{ d.validityDays }} days from {{ date }} (until {{ until }}).</p>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">7 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">7 / {{ pages }}</span></footer>
     </section>
 
-    <!-- 8: conditions and acceptance -->
+    <!-- savings and payback -->
+    <section v-if="saved && d.savings" class="sq-page">
+      <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
+      <div class="title"><i>07</i><h2>Your savings &amp; payback</h2></div>
+      <div class="content">
+        <p class="lead">Based on {{ d.savings.basis === "bill" ? `your electricity bill of ${whole(d.savings.annual)} EGP a year` : `your consumption of ${whole(d.savings.annual)} kWh a year` }}, at a tariff of {{ d.savings.price }} EGP/kWh today.</p>
+        <div class="kpis three">
+          <div><b>{{ saved.payback != null ? saved.payback.toFixed(1) : "25+" }}</b><span>years to get your money back</span></div>
+          <div><b>{{ whole(saved.years[0]!.saving) }}</b><span>EGP saved in the first year</span></div>
+          <div><b>{{ (saved.total / 1000000).toFixed(2) }}<small>M</small></b><span>EGP saved over 25 years</span></div>
+        </div>
+        <h3><em />Total savings, year by year</h3>
+        <div class="chart">
+          <div class="cost" :style="{ bottom: `${(d.total / barTop) * 100}%` }"><span>System price {{ whole(d.total) }} EGP</span></div>
+          <i v-for="y in saved.years" :key="y.year" :class="{ paid: y.cumulative >= d.total }" :style="{ height: `${Math.max(0, (y.cumulative / barTop) * 100)}%` }" />
+        </div>
+        <div class="axis"><span v-for="y in saved.years" :key="y.year">{{ y.year }}</span></div>
+        <table class="years">
+          <thead><tr><th>Year</th><th>Production (kWh)</th><th>Tariff (EGP/kWh)</th><th>Saving (EGP)</th><th>Total saved (EGP)</th></tr></thead>
+          <tbody><tr v-for="y in milestones" :key="y.year"><td>{{ y.year }}</td><td>{{ whole(y.kwh) }}</td><td>{{ y.price.toFixed(2) }}</td><td>{{ whole(y.saving) }}</td><td>{{ whole(y.cumulative) }}</td></tr></tbody>
+        </table>
+        <p class="note">Estimates, not a guarantee. Assumes {{ whole(d.savings.yieldPerKwp) }} kWh a year per kWp, {{ d.savings.degradeFirstPct }}% module degradation in year 1 and {{ d.savings.degradePct }}% a year after, the expected yearly tariff increases, and that all production is credited at your tariff. Price {{ d.vatIncluded ? "including" : "excluding" }} VAT.</p>
+      </div>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">8 / {{ pages }}</span></footer>
+    </section>
+
+    <!-- last: conditions and acceptance -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>Offer {{ refNo }}</b><span>{{ date }}</span></div></header>
-      <div class="title"><i>07</i><h2>Conditions &amp; acceptance</h2></div>
+      <div class="title"><i>{{ saved ? "08" : "07" }}</i><h2>Conditions &amp; acceptance</h2></div>
       <div class="content">
         <p class="lead">This offer is preliminary and budgetary. It is based on data provided by the client, with general installation and supply conditions.</p>
         <div class="cols">
@@ -237,9 +278,23 @@ const panels = [
           <div><b>For the client</b><p>Name</p><p>Signature</p><p>Date</p></div>
           <div><b>For Acropol</b><p>Name</p><p>Signature</p><p>Date</p></div>
         </div>
-        <div class="thanks"><b>Let the sun pay part of your bill.</b><span>Acropol Renewable Energy Solutions S.A.E · {{ address }}, Egypt</span></div>
       </div>
-      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">8 / 8</span></footer>
+      <footer><span>{{ phone }}</span><span>info@acropol.com.eg</span><span>www.acropol.com.eg</span><span class="pg">{{ pages - 1 }} / {{ pages }}</span></footer>
+    </section>
+
+    <!-- the closing page -->
+    <section class="sq-page bye">
+      <div class="mark"><img src="/acropol-logo.png" alt="Acropol" /></div>
+      <h2>Thank you</h2>
+      <p class="lead">We look forward to building your solar system with you.</p>
+      <p class="motto">Let the sun pay part of your bill.</p>
+      <div class="reach">
+        <div><span>Sales &amp; complaints</span><b>{{ phone }}</b></div>
+        <div><span>Maintenance</span><b>+2 0100 793 5000</b></div>
+        <div><span>Email</span><b>info@acropol.com.eg</b></div>
+        <div><span>Website</span><b>www.acropol.com.eg</b></div>
+      </div>
+      <div class="place">Acropol Renewable Energy Solutions S.A.E · {{ address }}, Egypt</div>
     </section>
   </div>
 </template>
@@ -323,6 +378,31 @@ const panels = [
   & figure.shot figcaption b { color: #0b2e57; }
   & .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
   & img.logos { display: block; width: 100%; height: auto; border-radius: 3mm; }
+  & .kpis.three { grid-template-columns: repeat(3, 1fr); margin-top: 5mm; }
+  & .kpis b small { font-size: 13pt; margin-left: 1mm; }
+  & .chart { position: relative; display: flex; align-items: flex-end; gap: 1mm; height: 62mm; border-bottom: 0.3mm solid #0b2e57; }
+  & .chart i { flex: 1; background: #f5a623; border-radius: 0.8mm 0.8mm 0 0; }
+  & .chart i.paid { background: #1b8a5a; }
+  & .chart .cost { position: absolute; left: 0; right: 0; border-top: 0.4mm dashed #c0392b; }
+  & .chart .cost span { position: absolute; left: 0; bottom: 0.8mm; font-size: 8pt; color: #c0392b; font-weight: 700; }
+  & .axis { display: flex; gap: 1mm; margin-bottom: 4mm; }
+  & .axis span { flex: 1; text-align: center; font-size: 6.5pt; color: #8796aa; }
+  & .years td { padding: 1.3mm 2.5mm; font-size: 9pt; }
+  & .lands { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; }
+  & .lands div { display: flex; align-items: center; gap: 2mm; border: 0.3mm solid #d8e0ea; border-radius: 2mm; padding: 2mm; font-size: 8.5pt; font-weight: 700; color: #0b2e57; line-height: 1.25; }
+  & .lands img, & .lands i { width: 7.5mm; height: 4.5mm; flex: none; }
+  & .lands i.eg { background: linear-gradient(180deg, #ce1126 0 33.3%, #fff 33.3% 66.6%, #000 66.6% 100%); border: 0.2mm solid #d8e0ea; }
+  & .bye { text-align: center; }
+  & .bye .mark { width: 62mm; margin: 46mm auto 0; }
+  & .bye .mark img { display: block; width: 100%; height: auto; }
+  & .bye h2 { font-size: 54pt; line-height: 1.2; margin-top: 18mm; }
+  & .bye .lead { font-size: 13pt; }
+  & .bye .motto { color: #f5a623; font-size: 15pt; font-weight: 700; margin-top: 6mm; }
+  & .bye .reach { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin: 22mm 28mm 0; text-align: left; }
+  & .bye .reach div { border-top: 1mm solid #f5a623; padding-top: 3mm; }
+  & .bye .reach span { display: block; font-size: 8pt; text-transform: uppercase; color: #8796aa; }
+  & .bye .reach b { display: block; font-size: 12.5pt; color: #0b2e57; }
+  & .bye .place { position: absolute; left: 16mm; right: 16mm; bottom: 10mm; font-size: 9pt; color: #6b7a8f; }
   & .note { margin-top: 4mm; font-size: 9pt; color: #6b7a8f; }
   & .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 6mm; }
   & .box { border-radius: 3mm; padding: 5mm; background: #f6f9fc; border-top: 1.4mm solid; }

@@ -153,7 +153,28 @@
     "addMargin": "Add a size",
     "quickSizes": "One-click sizes",
     "quickSizesHint": "Comma separated, like 3, 5, 10, 15, 20",
-    "stationMargin": "Station margin {pct}%"
+    "stationMargin": "Station margin {pct}%",
+    "save25": {
+      "title": "Savings and payback",
+      "hint": "Enter the client's bill or consumption to add the savings page. Leave empty if unknown.",
+      "basis": "Given",
+      "bill": "Annual bill",
+      "kwh": "Annual consumption",
+      "annualBill": "Annual bill (EGP)",
+      "annualKwh": "Annual consumption (kWh)",
+      "tier": "About {kwh} kWh a month at {price} EGP per kWh",
+      "payback": "Payback in {years} years",
+      "noPayback": "No payback within 25 years",
+      "over": "The station produces more than the client uses; savings count all of the production.",
+      "yield": "Yearly kWh per kWp",
+      "degradeFirst": "First-year degradation %",
+      "degrade": "Yearly degradation after %",
+      "om": "Yearly cleaning and maintenance (EGP)",
+      "increases": "Yearly electricity price increase %",
+      "increasesHint": "Each year's increase over the year before.",
+      "year": "Year {n}",
+      "price": "Price per kWh (EGP)"
+    }
   },
   "pages": {
     "index": {

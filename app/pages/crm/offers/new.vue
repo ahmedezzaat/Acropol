@@ -51,6 +51,8 @@ const form = reactive({
   validityDays: old?.validityDays ?? settings.value?.validityDays ?? 3,
   downPaymentPct: old?.downPaymentPct ?? settings.value?.downPaymentPct ?? 90,
   price: (old?.total ?? null) as number | null,
+  basis: (old?.savings?.basis ?? "bill") as "bill" | "kwh",
+  annual: (old?.savings?.annual ?? null) as number | null,
 });
 watch(
   [dealId, deals],
@@ -122,6 +124,15 @@ const price = computed(() => (boss.value && typedPrice.value !== null ? typedPri
 const incomplete = computed(() => computed_.value?.missing ?? []);
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
 
+// the client's bill or consumption gives the savings page; without it the offer has none
+const savingsSettings = computed(() => solarSavingsSettings(settings.value?.savings));
+const savings = computed<SolarSavings | undefined>(() => {
+  const { pricePerKwh: price, ...rules } = savingsSettings.value;
+  const annual = Number(form.annual) || 0;
+  if (!(annual > 0) || !(price > 0)) return undefined;
+  return { ...rules, basis: form.basis, annual, price, monthlyKwh: Math.round((form.basis === "kwh" ? annual : annual / price) / 12) };
+});
+
 const data = computed<SolarOfferData | null>(() => {
   const s = settings.value;
   const c = computed_.value;
@@ -146,12 +157,15 @@ const data = computed<SolarOfferData | null>(() => {
     inverter: c.inverter,
     warranty: s.warranty,
     boq: c.boq,
+    savings: savings.value,
     designBasis: solarDesignBasis(s.lines ?? [], c.boq, kwp.value, actual),
     scope: s.scope,
     prerequisites: s.prerequisites,
     excludes: vatIncluded.value ? s.excludes.filter((x) => !/^vat\b/i.test(x)) : s.excludes,
   };
 });
+const savingsResult = computed(() => (data.value?.savings ? solarSavingsYears(data.value.savings, solarActualKwp(data.value.panels, data.value.panelWp), data.value.total) : null));
+const overProduces = computed(() => !!savingsResult.value && savingsResult.value.years[0]!.kwh > (data.value!.savings!.monthlyKwh * 12) * 1.05);
 const tooManyPanels = computed(() => !!data.value && data.value.panels > data.value.inverter.strings * 8);
 const missing = computed(() => {
   if (!dealId.value) return t("offers.pickDeal");
@@ -268,6 +282,22 @@ async function save() {
               <UFormField :label="t('offers.validity')"><UInput v-model.number="form.validityDays" type="number" min="1" class="w-full" /></UFormField>
               <UFormField :label="t('offers.downPayment')"><UInput v-model.number="form.downPaymentPct" type="number" min="0" max="100" class="w-full" /></UFormField>
             </div>
+          </section>
+
+          <section class="kords-card space-y-3 p-4">
+            <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.save25.title") }}</h3>
+            <p class="text-xs text-muted">{{ t("offers.save25.hint") }}</p>
+            <UFormField :label="t('offers.save25.basis')">
+              <USelect v-model="form.basis" :items="[{ label: t('offers.save25.bill'), value: 'bill' }, { label: t('offers.save25.kwh'), value: 'kwh' }]" value-key="value" class="w-full" />
+            </UFormField>
+            <UFormField :label="form.basis === 'bill' ? t('offers.save25.annualBill') : t('offers.save25.annualKwh')">
+              <UInput v-model.number="form.annual" type="number" min="0" class="w-full" />
+            </UFormField>
+            <template v-if="savings && data">
+              <p class="text-sm">{{ t("offers.save25.tier", { kwh: money(savings.monthlyKwh), price: savings.price }) }}</p>
+              <p class="text-sm font-semibold text-highlighted">{{ savingsResult?.payback != null ? t("offers.save25.payback", { years: savingsResult.payback.toFixed(1) }) : t("offers.save25.noPayback") }}</p>
+              <UAlert v-if="overProduces" color="warning" variant="subtle" :title="t('offers.save25.over')" />
+            </template>
           </section>
 
           <section v-if="computed_?.lines.length" class="kords-card space-y-3 p-4">

@@ -28,6 +28,7 @@ export interface SolarSettings {
   downPaymentPct: number;
   vatPct: number;
   priceRounding: number;
+  savings?: Partial<SolarSavingsSettings>;
   margins?: Record<string, { maxKwp: number; pct: number }[]>; // per category: the margin by station size
   quickSizes?: number[];
   warranty: { systemMonths: number; panelPerformanceYears: number; panelProductYears: number; inverterYears: number; structureYears: number };
@@ -68,6 +69,7 @@ export interface SolarOfferData {
   warranty: SolarSettings["warranty"];
   boq: SolarBoqRow[];
   designBasis: string[];
+  savings?: SolarSavings; // only when the client's bill or consumption was entered
   scope: SolarScopeLine[];
   prerequisites: string[];
   excludes: string[];
@@ -127,3 +129,51 @@ export const solarValidUntil = (date: string, days: number) => {
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+// ---- savings and payback, as the company's "Self-consumption" sheet does it: all the production, at the client's tariff price
+export interface SolarSavingsSettings {
+  pricePerKwh: number; // EGP, the same for every kind of client
+  yieldPerKwp: number; // kWh a year from each kWp
+  degradeFirstPct: number;
+  degradePct: number;
+  omPerYear: number; // cleaning and maintenance taken off each year
+  increases: number[]; // tariff rise in %, from year 2 on; the last one repeats
+}
+export interface SolarSavings extends Omit<SolarSavingsSettings, "pricePerKwh"> {
+  basis: "bill" | "kwh";
+  annual: number; // what was typed: EGP a year, or kWh a year
+  monthlyKwh: number;
+  price: number; // today's price per kWh
+}
+export const SOLAR_YEARS = 25;
+
+export function solarSavingsSettings(s?: Partial<SolarSavingsSettings>): SolarSavingsSettings {
+  return {
+    pricePerKwh: s?.pricePerKwh ?? 2.75,
+    yieldPerKwp: s?.yieldPerKwp ?? 1750,
+    degradeFirstPct: s?.degradeFirstPct ?? 0.7,
+    degradePct: s?.degradePct ?? 0.5,
+    omPerYear: s?.omPerYear ?? 0,
+    increases: Array.from({ length: SOLAR_YEARS - 1 }, (_, i) => s?.increases?.[i] ?? [4, 4, 4, 7, 7][i] ?? 5),
+  };
+}
+
+export interface SolarSavingsYear { year: number; price: number; kwh: number; saving: number; cumulative: number }
+export function solarSavingsYears(s: SolarSavings, kwp: number, systemPrice: number) {
+  const years: SolarSavingsYear[] = [];
+  let price = s.price;
+  let kwh = kwp * s.yieldPerKwp * (1 - s.degradeFirstPct / 100);
+  let cumulative = 0;
+  let payback: number | null = null;
+  for (let year = 1; year <= SOLAR_YEARS; year++) {
+    if (year > 1) {
+      price *= 1 + (s.increases[Math.min(year - 2, s.increases.length - 1)] ?? 0) / 100;
+      kwh *= 1 - s.degradePct / 100;
+    }
+    const saving = kwh * price - s.omPerYear;
+    if (payback === null && saving > 0 && cumulative + saving >= systemPrice) payback = year - 1 + (systemPrice - cumulative) / saving;
+    cumulative += saving;
+    years.push({ year, price, kwh, saving, cumulative });
+  }
+  return { years, payback, total: cumulative };
+}
