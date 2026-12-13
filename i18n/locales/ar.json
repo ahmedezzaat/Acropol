@@ -1300,7 +1300,9 @@
       "quickNote": "إضافة ملاحظة",
       "stageCardTitle": "مرحلة الصفقة",
       "stageCardHint": "اضغط على مرحلة لنقل الصفقة إليها.",
-      "composerTitle": "اكتب ملاحظة"
+      "composerTitle": "اكتب ملاحظة",
+      "waLastIn": "آخر واتساب من العميل: {date}",
+      "waLastOut": "آخر واتساب للعميل: {date}"
     },
     "quotes": {
       "title": "عروض الأسعار",

@@ -632,6 +632,12 @@ export type Database = {
           },
         ];
       };
+      wa_contact_touches: {
+        Row: { user_id: string; digits: string; lead_id: string | null; customer_id: string | null; last_in_at: string | null; last_out_at: string | null };
+        Insert: { user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; last_in_at?: string | null; last_out_at?: string | null };
+        Update: { user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; last_in_at?: string | null; last_out_at?: string | null };
+        Relationships: [];
+      };
       activity_types: {
         Row: {
           id: string;
