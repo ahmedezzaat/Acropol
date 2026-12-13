@@ -62,12 +62,11 @@ const assigneeFilter = ref<string | null>(null);
 const __ad1 = useAsyncData<Lead[]>(
   "crm-leads",
   async () => {
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    return fetchAll<any>((from, to) => supabase
       .from("leads")
       .select("id, name, phone, phone2, email, status, assigned_to, created_at, lead_type, company_name, source, notes, customer_id, area_id, category_id")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return data ?? [];
+      .order("created_at", { ascending: false }).order("id").range(from, to) as never);
   },
 );
 const { data: leads, refresh, status: leadsStatus } = __ad1;
@@ -78,9 +77,9 @@ const { data: leads, refresh, status: leadsStatus } = __ad1;
 const canSeeDeals = computed(() => hasAnyModulePermission("crm_deals"));
 const __ad2 = useAsyncData<string[]>("crm-leads-deal-flags", async () => {
   if (!canSeeDeals.value) return [];
-  const { data, error } = await supabase.from("deals").select("lead_id").not("lead_id", "is", null);
-  if (error) throw error;
-  return (data ?? []).map((d) => d.lead_id as string);
+  // read in pages: the API gives at most 1000 rows per request
+  const rows = await fetchAll<any>((from, to) => supabase.from("deals").select("lead_id").not("lead_id", "is", null).order("id").range(from, to) as never);
+  return rows.map((d) => d.lead_id as string);
 });
 const { data: leadIdsWithDeals, refresh: refreshDealFlags } = __ad2;
 // the system's own statuses: has an open deal / has a contract (these win over the chosen status)

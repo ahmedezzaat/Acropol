@@ -92,13 +92,12 @@ const __ad1 = useAsyncData<LeadRow[]>(
   "dashboard-leads",
   async () => {
     if (!canLeads.value) return [];
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    return fetchAll<any>((from, to) => supabase
       .from("leads")
       .select("id, lead_type")
       .gte("created_at", rangeStartIso(fromDate.value))
-      .lte("created_at", rangeEndIso(toDate.value));
-    if (error) throw error;
-    return data ?? [];
+      .lte("created_at", rangeEndIso(toDate.value)).order("id").range(from, to) as never);
   },
   { watch: [fromDate, toDate] },
 );
@@ -108,13 +107,12 @@ const __ad2 = useAsyncData<DealRow[]>(
   "dashboard-deals",
   async () => {
     if (!canDeals.value) return [];
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    return fetchAll<any>((from, to) => supabase
       .from("deals")
       .select("id, stage_id, pipeline_id, assigned_to")
       .gte("created_at", rangeStartIso(fromDate.value))
-      .lte("created_at", rangeEndIso(toDate.value));
-    if (error) throw error;
-    return data ?? [];
+      .lte("created_at", rangeEndIso(toDate.value)).order("id").range(from, to) as never);
   },
   { watch: [fromDate, toDate] },
 );

@@ -66,14 +66,14 @@ interface LeadOption {
 const { data: activities, refresh: refreshActivities, status } = await useAsyncData<ActivityRow[]>(
   "crm-calendar-activities",
   async () => {
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    const rows = await fetchAll<any>((from, to) => supabase
       .from("deal_activities")
       .select("id, deal_id, type, content, scheduled_at, completed_at, created_by, metadata")
       .not("scheduled_at", "is", null)
       .neq("type", "note")
-      .order("scheduled_at", { ascending: true });
-    if (error) throw error;
-    return (data ?? []) as unknown as ActivityRow[];
+      .order("scheduled_at", { ascending: true }).order("id").range(from, to) as never);
+    return rows;
   },
 );
 
@@ -91,9 +91,8 @@ const { data: visits } = await useAsyncData<Visit[]>("crm-calendar-visits", asyn
 });
 
 const { data: deals } = await useAsyncData<DealRow[]>("crm-calendar-deals", async () => {
-  const { data, error } = await supabase.from("deals").select("id, title, customer_id, lead_id, assigned_to, stage_id");
-  if (error) throw error;
-  return data ?? [];
+  // read in pages: the API gives at most 1000 rows per request
+  return fetchAll<any>((from, to) => supabase.from("deals").select("id, title, customer_id, lead_id, assigned_to, stage_id").order("id").range(from, to) as never);
 });
 
 const { data: stages } = await useAsyncData<Stage[]>("crm-calendar-stages", async () => {
@@ -115,15 +114,13 @@ const { data: profiles } = await useAsyncData<Profile[]>("crm-calendar-profiles"
 });
 
 const { data: customers } = await useAsyncData<Customer[]>("crm-calendar-customers", async () => {
-  const { data, error } = await supabase.from("customers").select("id, name");
-  if (error) throw error;
-  return data ?? [];
+  // read in pages: the API gives at most 1000 rows per request
+  return fetchAll<any>((from, to) => supabase.from("customers").select("id, name").order("id").range(from, to) as never);
 });
 
 const { data: leads } = await useAsyncData<LeadOption[]>("crm-calendar-leads", async () => {
-  const { data, error } = await supabase.from("leads").select("id, name, lead_type, company_name");
-  if (error) throw error;
-  return data ?? [];
+  // read in pages: the API gives at most 1000 rows per request
+  return fetchAll<any>((from, to) => supabase.from("leads").select("id, name, lead_type, company_name").order("id").range(from, to) as never);
 });
 
 function dealById(id: string) {

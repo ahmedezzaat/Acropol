@@ -147,12 +147,11 @@ const { data: productCategories } = __ad4;
 const categoryItems = computed(() => (productCategories.value ?? []).map((c) => ({ label: c.name, value: c.id })));
 
 const __ad5 = useAsyncData<Deal[]>("crm-deals", async () => {
-  const { data, error } = await supabase
+  // read in pages: the API gives at most 1000 rows per request
+  return fetchAll<any>((from, to) => supabase
     .from("deals")
     .select("id, title, value, customer_id, lead_id, pipeline_id, stage_id, assigned_to, created_at, stage_reason_id, stage_entered_at")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
+    .order("created_at", { ascending: false }).order("id").range(from, to) as never);
 });
 const { data: deals, refresh, status } = __ad5;
 
@@ -166,13 +165,12 @@ const { data: customers, refresh: refreshCustomers } = __ad6;
 const __ad7 = useAsyncData<{ deal_id: string; content: string | null }[]>(
   "crm-deals-last-notes",
   async () => {
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    return fetchAll<any>((from, to) => supabase
       .from("deal_activities")
       .select("deal_id, content, created_at")
       .eq("type", "note")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return data ?? [];
+      .order("created_at", { ascending: false }).order("id").range(from, to) as never);
   },
 );
 const { data: noteActivities } = __ad7;
@@ -237,12 +235,11 @@ function isStageOverdue(deal: Deal) {
 const __ad9 = useAsyncData<LeadOption[]>(
   "crm-deals-leads",
   async () => {
-    const { data, error } = await supabase
+    // read in pages: the API gives at most 1000 rows per request
+    return fetchAll<any>((from, to) => supabase
       .from("leads")
       .select("id, name, phone, phone2, lead_type, company_name, customer_id, source")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return data ?? [];
+      .order("created_at", { ascending: false }).order("id").range(from, to) as never);
   },
 );
 const { data: leadsList, refresh: refreshLeads } = __ad9;

@@ -40,13 +40,13 @@ const { data: payload, status } = await useAsyncData(`admin-cs-pipeline-${pipeli
       .select("id, name, is_final, require_date, max_stay_days, max_stay_hours")
       .eq("pipeline_id", pipelineId)
       .order("sort_order"),
-    supabase.from("customer_products").select("stage_id").eq("pipeline_id", pipelineId),
+    fetchAll<{ stage_id: string }>((from, to) => supabase.from("customer_products").select("stage_id").eq("pipeline_id", pipelineId).order("id").range(from, to) as never),
   ]);
   if (pipeline.error) throw pipeline.error;
   if (stageRows.error) throw stageRows.error;
   const counts = new Map<string, number>();
-  for (const p of products.data ?? []) counts.set(p.stage_id, (counts.get(p.stage_id) ?? 0) + 1);
-  return { pipeline: pipeline.data, stageRows: stageRows.data ?? [], counts, productCount: products.data?.length ?? 0 };
+  for (const p of products) counts.set(p.stage_id, (counts.get(p.stage_id) ?? 0) + 1);
+  return { pipeline: pipeline.data, stageRows: stageRows.data ?? [], counts, productCount: products.length };
 });
 watchEffect(() => {
   if (!payload.value) return;
