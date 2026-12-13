@@ -1300,9 +1300,7 @@
       "quickNote": "Add note",
       "stageCardTitle": "Deal stage",
       "stageCardHint": "Tap a stage to move the deal there.",
-      "composerTitle": "Write a note",
-      "waLastIn": "Last WhatsApp from the client: {date}",
-      "waLastOut": "Last WhatsApp to the client: {date}"
+      "composerTitle": "Write a note"
     },
     "quotes": {
       "title": "Quotes",
@@ -2778,19 +2776,16 @@
     "closeAs": "Close as",
     "reason": "Reason",
     "saved": "Update recorded",
-    "failed": "The update was not saved",
-    "waAt": "Last WhatsApp {date}"
+    "failed": "The update was not saved"
   },
   "waLink": {
     "title": "Link your WhatsApp",
     "why": "The company asks you to link your number before using the system.",
-    "keeps": "Recorded: only the date of the last message between you and client numbers in the system.",
-    "never": "Never recorded: any message text, or anything about other numbers.",
     "scan": "On your phone's WhatsApp: Linked devices, Link a device, then scan the code.",
     "preparing": "Preparing the code…",
-    "start": "I agree, show the QR code",
+    "start": "Show the QR code",
     "settingsTitle": "Staff WhatsApp linking",
-    "settingsHint": "Someone switched on here cannot use the system until they link their number. Only the date of the last message with known clients is kept, never the text. Switching off unlinks it.",
+    "settingsHint": "Someone switched on here cannot use the system until they link their work number. Switching off unlinks it.",
     "unreachable": "The WhatsApp service cannot be reached; nobody is locked out while it is down.",
     "search": "Staff name",
     "linked": "Linked",
@@ -2800,5 +2795,15 @@
     "getCode": "Get code",
     "typeCode": "In WhatsApp: Linked devices, Link a device, Link with phone number, then type the code.",
     "badPhone": "That phone number is not valid."
+  },
+  "staffChats": {
+    "title": "Sales chats",
+    "search": "Client name or number",
+    "allStaff": "All salespeople",
+    "empty": "No messages yet",
+    "pick": "Pick a chat",
+    "older": "Older messages",
+    "file": "File",
+    "openClient": "Client file"
   }
 }

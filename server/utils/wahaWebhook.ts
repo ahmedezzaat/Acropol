@@ -62,10 +62,10 @@ interface WahaPayload {
 }
 
 // Message kinds that are WhatsApp's own bookkeeping, never something a person wrote
-const SYSTEM_MESSAGE_KINDS = new Set(["protocolMessage", "senderKeyDistributionMessage", "encReactionMessage", "keepInChatMessage", "pinInChatMessage", "messageHistoryBundle"]);
+export const SYSTEM_MESSAGE_KINDS = new Set(["protocolMessage", "senderKeyDistributionMessage", "encReactionMessage", "keepInChatMessage", "pinInChatMessage", "messageHistoryBundle"]);
 
 // What a message with no text is (a voice note, a sticker...), from the field names WAHA/NOWEB keeps in the raw message
-function kindLabel(payload: any): string {
+export function kindLabel(payload: any): string {
   const keys = Object.keys(payload?._data?.message ?? {});
   const has = (k: string) => keys.includes(k);
   if (has("audioMessage")) return "🎤 رسالة صوتية";
@@ -231,7 +231,7 @@ async function handleWahaCall(event: H3Event) {
   const ad = fromMe ? null : extractAdReferral(payload);
   let conversationId: string | null = null;
   try {
-    const media = fromMe ? null : await saveIncomingMedia(event, admin, payload, waId, sessionName);
+    const media = fromMe ? null : await saveWahaMedia(event, admin, payload, waId, sessionName);
     conversationId = await recordWahaMessage(admin, {
       session: sessionName,
       waId,
@@ -285,7 +285,7 @@ async function handleWahaCall(event: H3Event) {
 
 // A photo or file that came with the message: WAHA Plus gives a link to it (and Core gives none). It is kept in
 // the private wa-media bucket so the inbox can show it. A failure only means the message shows as "[media]".
-async function saveIncomingMedia(event: H3Event, admin: ReturnType<typeof serverSupabaseServiceRole>, payload: any, waId: string, session: string) {
+export async function saveWahaMedia(event: H3Event, admin: any, payload: any, waId: string, session: string, bucket = "wa-media") {
   const info = payload?.media;
   if (payload?.hasMedia !== true || !info || typeof info.url !== "string" || info.error) return null;
   try {
@@ -306,7 +306,7 @@ async function saveIncomingMedia(event: H3Event, admin: ReturnType<typeof server
     const name = clean(info.filename, 200) || null;
     const ext = (name?.split(".").pop() || type?.split("/")[1] || "bin").replace(/[^a-z0-9]/gi, "").slice(0, 8) || "bin";
     const path = `in/${session}/${waId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await admin.storage.from("wa-media").upload(path, bytes, { contentType: type ?? undefined });
+    const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: type ?? undefined });
     if (error) {
       console.error("[waha-webhook] could not keep the media", error.message);
       return null;

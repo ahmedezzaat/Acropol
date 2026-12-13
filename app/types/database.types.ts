@@ -632,10 +632,10 @@ export type Database = {
           },
         ];
       };
-      wa_contact_touches: {
-        Row: { user_id: string; digits: string; lead_id: string | null; customer_id: string | null; last_in_at: string | null; last_out_at: string | null };
-        Insert: { user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; last_in_at?: string | null; last_out_at?: string | null };
-        Update: { user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; last_in_at?: string | null; last_out_at?: string | null };
+      wa_staff_messages: {
+        Row: { id: number; user_id: string; digits: string; lead_id: string | null; customer_id: string | null; out: boolean; body: string; wa_message_id: string; media_path: string | null; media_type: string | null; media_name: string | null; sent_at: string };
+        Insert: { id?: number; user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; out?: boolean; body?: string; wa_message_id?: string; media_path?: string | null; media_type?: string | null; media_name?: string | null; sent_at?: string };
+        Update: { id?: number; user_id?: string; digits?: string; lead_id?: string | null; customer_id?: string | null; out?: boolean; body?: string; wa_message_id?: string; media_path?: string | null; media_type?: string | null; media_name?: string | null; sent_at?: string };
         Relationships: [];
       };
       activity_types: {

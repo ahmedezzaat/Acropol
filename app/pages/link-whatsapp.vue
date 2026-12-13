@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Shown instead of the system to someone who must link their WhatsApp: what is recorded, then the QR code.
+// Shown instead of the system to someone who must link their WhatsApp: the QR code, or a code by phone number.
 const { t } = useI18n();
 const supabase = useSupabaseClient();
 const localePath = useLocalePath();
@@ -72,10 +72,6 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div class="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-4">
     <UPageCard :title="t('waLink.title')" :description="t('waLink.why')">
-      <ul class="list-disc space-y-1 ps-5 text-sm">
-        <li>{{ t("waLink.keeps") }}</li>
-        <li>{{ t("waLink.never") }}</li>
-      </ul>
       <div v-if="image" class="space-y-2 text-center">
         <img :src="image" alt="QR" class="mx-auto w-64 rounded-lg bg-white p-2" />
         <p class="text-sm text-muted">{{ t("waLink.scan") }}</p>

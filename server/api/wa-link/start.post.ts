@@ -11,8 +11,8 @@ export default defineEventHandler(async (event) => {
   const origin = publicOrigin(event);
   const keys = await ensureWahaWebhookKeys(event, user.sub);
   const webhook = { ...wahaWebhookConfig(origin, keys), url: `${origin}/api/webhooks/wa-link`, events: ["message.any"] };
-  // no store: WAHA keeps no copy of this person's chats; old history is not pulled
-  const config = { webhooks: [webhook], noweb: { store: { enabled: false, fullSync: false } }, ignore: { status: true, groups: true, channels: true } };
+  // the store lets WAHA tell the number behind a privacy id; old history is not pulled
+  const config = { webhooks: [webhook], noweb: { store: { enabled: true, fullSync: false } }, ignore: { status: true, groups: true, channels: true } };
 
   const { status } = await waLinkState(event, row.session);
   if (status === "unavailable") throw createError({ statusCode: 502, statusMessage: "WhatsApp service cannot be reached" });

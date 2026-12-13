@@ -12,7 +12,7 @@ useHead({ title: computed(() => t("followUp.title")) });
 interface Row {
   deal_id: string; title: string; contact: string; phone: string | null; pipeline_id: string; pipeline: string; stage_id: string; stage: string;
   assigned_to: string | null; agent: string | null; last_update: string; every_days: number; stale: boolean;
-  overdue_at: string | null; next_at: string | null; last_note: string | null; wa_at?: string | null;
+  overdue_at: string | null; next_at: string | null; last_note: string | null;
 }
 const { data: rows, status, refresh } = await useAsyncData("deal-follow-up", () =>
   fetchAll<Row>((a, b) => supabase.rpc("deal_hygiene").order("deal_id").range(a, b) as never),
@@ -162,7 +162,7 @@ async function save() {
               <UBadge v-if="r.overdue_at" color="error" variant="subtle" :label="t('followUp.overdueSince', { date: formatDMY(r.overdue_at) })" />
               <UBadge v-if="r.stale" color="warning" variant="subtle" :label="t('followUp.quiet', { n: days(r.last_update) })" />
             </div>
-            <p class="text-xs text-muted">{{ r.pipeline }} · {{ r.stage }}<template v-if="seesAll"> · {{ r.agent ?? t("followUp.noAgent") }}</template><template v-if="r.wa_at"> · {{ t("followUp.waAt", { date: formatDMY(r.wa_at) }) }}</template></p>
+            <p class="text-xs text-muted">{{ r.pipeline }} · {{ r.stage }}<template v-if="seesAll"> · {{ r.agent ?? t("followUp.noAgent") }}</template></p>
             <p v-if="r.last_note" class="line-clamp-2 text-sm">{{ r.last_note }}</p>
           </div>
           <div class="flex items-center gap-2">

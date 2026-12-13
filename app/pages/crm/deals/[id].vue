@@ -439,21 +439,6 @@ const { data: leadContact, refresh: refreshLeadContact } = await useAsyncData<Le
   },
 );
 
-// The last WhatsApp message between this client and a linked staff number (date only; RLS: own, team or all).
-const { data: lastWhatsApp } = useLazyAsyncData(`crm-deal-${dealId}-wa`, async () => {
-  const ids = [
-    deal.value?.lead_id ? `lead_id.eq.${deal.value.lead_id}` : "",
-    deal.value?.customer_id ? `customer_id.eq.${deal.value.customer_id}` : "",
-  ].filter(Boolean);
-  if (!ids.length) return null;
-  const { data } = await supabase.from("wa_contact_touches").select("last_in_at, last_out_at").or(ids.join(","));
-  const events = (data ?? []).flatMap((r) => [
-    ...(r.last_in_at ? [{ at: r.last_in_at, out: false }] : []),
-    ...(r.last_out_at ? [{ at: r.last_out_at, out: true }] : []),
-  ]);
-  return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] ?? null;
-});
-
 const { data: quotes } = await useAsyncData<Quote[]>(`crm-deal-${dealId}-quotes`, async () => {
   const { data, error } = await supabase
     .from("quotes")
@@ -1798,10 +1783,6 @@ function isPastDue(iso: string | null) {
                 </button>
               </div>
             </div>
-            <p v-if="lastWhatsApp" class="flex flex-wrap items-center gap-1.5 border-t border-default pt-3 text-sm text-muted">
-              <UIcon name="i-simple-icons-whatsapp" class="size-4 text-[#25D366]" />
-              {{ t(lastWhatsApp.out ? "crm.deals.waLastOut" : "crm.deals.waLastIn", { date: formatDMYTime(lastWhatsApp.at, locale) }) }}
-            </p>
           </UPageCard>
 
           <!-- Trips & inspections -->
