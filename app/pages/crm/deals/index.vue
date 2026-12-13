@@ -109,7 +109,7 @@ const { data: allStages } = __ad2;
 // Where a deal stands in its sub-workflow (e.g. the technical office), shown on its card.
 const { data: subWork } = useAsyncData("crm-deals-sub-work", async () => {
   const [items, stages] = await Promise.all([
-    supabase.from("work_items").select("deal_id, work_pipeline_id, stage_id"),
+    supabase.from("work_items").select("deal_id, work_pipeline_id, stage_id").order("created_at", { ascending: false }),
     supabase.from("work_pipeline_stages").select("id, name"),
   ]);
   return {
@@ -118,7 +118,7 @@ const { data: subWork } = useAsyncData("crm-deals-sub-work", async () => {
   };
 });
 function subStageName(deal: { id: string; stage_id: string }) {
-  // the request sent to a sub-workflow, wherever the deal is now
+  // the newest request sent to a sub-workflow, wherever the deal is now
   const item = subWork.value?.items.find((i) => i.deal_id === deal.id);
   return item ? subWork.value?.stageNames[item.stage_id] ?? null : null;
 }

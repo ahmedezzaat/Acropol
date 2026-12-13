@@ -1259,6 +1259,12 @@
       "unknownDeal": "صفقة"
     },
     "work": {
+      "shownOf": "{shown} من {total}",
+      "sendAnother": "إرسال طلب جديد",
+      "requestNumber": "طلب {n}",
+      "oneRequestOnly": "قاعدة البيانات لسه بتقبل طلب واحد للصفقة. التحديث محتاج يتطبق الأول.",
+      "search": "ابحث باسم العميل أو الشركة أو رقم الهاتف",
+      "noMatch": "لا توجد نتائج",
       "send": "إرسال إلى {name}",
       "sent": "تم الإرسال إلى {name}",
       "inBoard": "{name}: {stage}",

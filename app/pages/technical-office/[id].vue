@@ -67,8 +67,9 @@ const assignees = ref<Person[]>([]);
 const files = ref<FileRow[]>([]);
 const categories = ref<Record<string, string>>({});
 const categoryOf = (i: Item) => (i.product_category_id ? categories.value[i.product_category_id] ?? null : null);
-// the deal behind each card: its agent, and the lead's (or customer's) name and phone
-const contacts = ref<Record<string, { deal_agent_id: string | null; contact_name: string | null; contact_phone: string | null }>>({});
+// the deal behind each card: its agent, and the lead's (or customer's) name and phone (the company, other names and
+// other numbers come with them once the database gives them)
+const contacts = ref<Record<string, { deal_agent_id: string | null; contact_name: string | null; contact_phone: string | null; contact_company?: string | null; contact_names?: string | null; contact_phones?: string[] | null }>>({});
 // a failed read must not look like an empty board: say what went wrong
 const loadError = ref<string | null>(null);
 const loading = ref(true);
@@ -127,6 +128,36 @@ const personName = (id: string | null) => {
 // a card's place in its column: its saved position, or (before the column exists) when it entered the stage
 const posOf = (i: Item) => i.position ?? new Date(i.stage_changed_at).getTime() / 1000;
 const itemsOf = (stageId: string) => items.value.filter((i) => i.stage_id === stageId).sort((a, b) => posOf(a) - posOf(b));
+
+// ---- Search by the contact: name, company or any of their phone numbers
+const search = ref("");
+// Arabic spelling differences (أ / ا, ة / ه, ى / ي) do not hide a match
+const plain = (x: string) => x.replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase().trim();
+function matches(it: Item) {
+  const q = search.value.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  if (!q) return true;
+  const c = contacts.value[it.id];
+  if (!c) return false;
+  // digits only: a phone number (in any of the ways it may be written)
+  if (/^[\d\s+()-]+$/.test(q)) return anyPhoneMatches(c.contact_phones ?? [c.contact_phone], q);
+  return plain(c.contact_names ?? c.contact_name ?? "").includes(plain(q));
+}
+// a deal with several requests on this board: each card says which one it is (in the order they were sent)
+const requestNumbers = computed(() => {
+  const byDeal = new Map<string, Item[]>();
+  for (const it of items.value) byDeal.set(it.deal_id, [...(byDeal.get(it.deal_id) ?? []), it]);
+  const out: Record<string, number> = {};
+  for (const list of byDeal.values()) {
+    if (list.length > 1) list.sort((x, y) => x.created_at.localeCompare(y.created_at)).forEach((it, i) => (out[it.id] = i + 1));
+  }
+  return out;
+});
+// what a column shows; moving cards around still works on the whole column (itemsOf)
+const shownOf = (stageId: string) => itemsOf(stageId).filter(matches);
+const shownCount = computed(() => items.value.filter(matches).length);
+function clearSearch() {
+  search.value = "";
+}
 
 // ---- Drag and drop: reorder inside a column, or move to another one
 const dragId = ref<string | null>(null);
@@ -337,9 +368,16 @@ async function assign(item: Item, v: unknown) {
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <KBadge :label="t('crm.work.items', { count: items.length })" tone="primary" />
+          <KBadge :label="search.trim() ? t('crm.work.shownOf', { shown: shownCount, total: items.length }) : t('crm.work.items', { count: items.length })" tone="primary" />
         </template>
       </UDashboardNavbar>
+      <div class="kords-filterbar w-full border-b border-default px-4 py-3 sm:px-6">
+        <UInput v-model="search" icon="i-lucide-search" :placeholder="t('crm.work.search')" class="w-full sm:max-w-md" :ui="{ trailing: 'pe-1' }">
+          <template v-if="search" #trailing>
+            <UButton color="neutral" variant="link" size="xs" icon="i-lucide-x" :aria-label="t('common.close')" @click="clearSearch" />
+          </template>
+        </UInput>
+      </div>
     </template>
 
     <template #body>
@@ -353,11 +391,11 @@ async function assign(item: Item, v: unknown) {
           <section v-for="(stage, si) in stages" :key="stage.id" class="w-72 shrink-0 space-y-2">
             <header class="flex items-center justify-between px-1">
               <h3 class="text-sm font-semibold text-highlighted">{{ stage.name }}</h3>
-              <KBadge :label="String(itemsOf(stage.id).length)" tone="neutral" />
+              <KBadge :label="String(shownOf(stage.id).length)" tone="neutral" />
             </header>
             <div class="min-h-24 space-y-2 rounded-[14px] bg-muted p-2 transition" :class="dropTarget?.stageId === stage.id && 'ring-2 ring-primary/40'" @dragover="onColumnDragOver($event, stage.id)" @drop="onDrop">
-              <p v-if="!itemsOf(stage.id).length" class="px-2 py-4 text-center text-xs text-muted">{{ t("crm.work.empty") }}</p>
-              <article v-for="it in itemsOf(stage.id)" :key="it.id" class="kords-card cursor-pointer space-y-2 p-3 text-sm transition hover:border-primary"
+              <p v-if="!shownOf(stage.id).length" class="px-2 py-4 text-center text-xs text-muted">{{ search.trim() ? t("crm.work.noMatch") : t("crm.work.empty") }}</p>
+              <article v-for="it in shownOf(stage.id)" :key="it.id" class="kords-card cursor-pointer space-y-2 p-3 text-sm transition hover:border-primary"
                 :class="[canEdit && 'cursor-grab active:cursor-grabbing', dragId === it.id && 'opacity-40', dropTarget?.beforeId === it.id && dragId !== it.id && 'border-t-4 border-t-primary']"
                 :draggable="canEdit"
                 @dragstart="onDragStart($event, it)"
@@ -365,8 +403,17 @@ async function assign(item: Item, v: unknown) {
                 @dragover="onCardDragOver($event, stage.id, it)"
                 @drop="onDrop"
                 @click="openId = it.id">
-                <div class="font-semibold text-highlighted">{{ it.title }}</div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="font-semibold text-highlighted">{{ it.title }}</div>
+                  <KBadge v-if="requestNumbers[it.id]" :label="t('crm.work.requestNumber', { n: requestNumbers[it.id] })" tone="primary" />
+                </div>
+                <p v-if="requestNumbers[it.id] && it.request_note" class="line-clamp-2 text-xs text-toned">{{ it.request_note }}</p>
                 <div class="space-y-1 text-xs text-toned">
+                  <div v-if="contacts[it.id]?.contact_name" class="flex items-center gap-1.5">
+                    <UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 text-muted" />
+                    <span class="min-w-0 truncate font-medium text-highlighted">{{ contacts[it.id]!.contact_company || contacts[it.id]!.contact_name }}</span>
+                    <bdi v-if="contacts[it.id]!.contact_phone" dir="ltr" class="ms-auto shrink-0 text-muted">{{ contacts[it.id]!.contact_phone }}</bdi>
+                  </div>
                   <div v-if="categoryOf(it)" class="flex items-center gap-1.5">
                     <UIcon name="i-lucide-tags" class="size-3.5 shrink-0 text-muted" />
                     <span class="truncate">{{ categoryOf(it) }}</span>

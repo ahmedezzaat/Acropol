@@ -229,12 +229,15 @@ interface WorkItemInfo {
   work_pipeline_id: string;
   stage_id: string;
   created_by: string | null;
+  created_at: string;
+  request_note: string | null;
+  deadline: string | null;
 }
 const { data: workInfo, refresh: refreshWorkInfo } = await useAsyncData(`crm-deal-${dealId}-work`, async () => {
   const [pipelines, stages, items] = await Promise.all([
     supabase.from("work_pipelines").select("id, name").order("sort_order"),
     supabase.from("work_pipeline_stages").select("id, work_pipeline_id, name, sort_order").order("sort_order"),
-    supabase.from("work_items").select("id, work_pipeline_id, stage_id, created_by").eq("deal_id", dealId),
+    supabase.from("work_items").select("id, work_pipeline_id, stage_id, created_by, created_at, request_note, deadline").eq("deal_id", dealId).order("created_at", { ascending: false }),
   ]);
   return {
     pipelines: (pipelines.data ?? []) as { id: string; name: string }[],
@@ -245,10 +248,13 @@ const { data: workInfo, refresh: refreshWorkInfo } = await useAsyncData(`crm-dea
 // The sub-workflow of the deal's stage — or, once the deal has moved on, the one it was already sent to.
 const stageSubPipeline = computed(() => workInfo.value?.pipelines.find((p) => p.id === currentStage.value?.sub_pipeline_id) ?? null);
 const subPipeline = computed(() => stageSubPipeline.value ?? workInfo.value?.pipelines.find((p) => workInfo.value?.items.some((i) => i.work_pipeline_id === p.id)) ?? null);
-const subItem = computed(() => (subPipeline.value ? workInfo.value?.items.find((i) => i.work_pipeline_id === subPipeline.value!.id) ?? null : null));
-// every stage of the workflow, in order, to show where the deal is now
+// a deal can be sent more than once: every request it has there, newest first
+const subItems = computed(() => (subPipeline.value ? (workInfo.value?.items.filter((i) => i.work_pipeline_id === subPipeline.value!.id) ?? []) : []));
+// every stage of the workflow, in order, to show where each request is now
 const subStages = computed(() => (subPipeline.value ? (workInfo.value?.stages.filter((s) => s.work_pipeline_id === subPipeline.value!.id) ?? []) : []));
-const subStageIndex = computed(() => subStages.value.findIndex((s) => s.id === subItem.value?.stage_id));
+const stageIndexOf = (item: WorkItemInfo) => subStages.value.findIndex((s) => s.id === item.stage_id);
+// requests are numbered in the order they were sent
+const requestNumber = (index: number) => subItems.value.length - index;
 // the stage can change on the board: look again when this tab is shown again
 onMounted(() => {
   const refresh = () => document.visibilityState === "visible" && refreshWorkInfo();
@@ -259,13 +265,12 @@ onMounted(() => {
     window.removeEventListener("focus", refresh);
   });
 });
-const subItemStage = computed(() => workInfo.value?.stages.find((s) => s.id === subItem.value?.stage_id)?.name ?? "");
 const canSendToWork = computed(() => canEdit.value);
 // withdrawing: who works the boards, or whoever sent the request
 const me = useSupabaseUser();
-const canWithdraw = computed(() => hasPermission("crm_work", "edit") || (canEdit.value && !!subItem.value?.created_by && subItem.value.created_by === me.value?.sub));
-// a new request can only be sent from the stage that leads to the workflow
-const canSendNew = computed(() => canEdit.value && !!stageSubPipeline.value);
+const canWithdraw = (item: WorkItemInfo) => hasPermission("crm_work", "edit") || (canEdit.value && !!item.created_by && item.created_by === me.value?.sub);
+// the first request is sent from the stage that leads to the workflow; more can follow from any later stage
+const canSendNew = computed(() => canEdit.value && !!subPipeline.value && (!!stageSubPipeline.value || subItems.value.length > 0));
 // the board is opened with its own permission, or "see every board"
 // Pushing the customer to Customer Service is offered once the deal is won.
 const canPushToCs = computed(() => currentStage.value?.system_key === "won" && !!deal.value?.customer_id && hasPermission("crm_customers", "push_to_cs"));
@@ -316,11 +321,13 @@ function closeSend() {
 // Take the deal back from the board: its item is removed from that workflow.
 const withdrawOpen = ref(false);
 const withdrawing = ref(false);
-function askWithdraw() {
+const withdrawId = ref<string | null>(null);
+function askWithdraw(item: WorkItemInfo) {
+  withdrawId.value = item.id;
   withdrawOpen.value = true;
 }
 async function withdrawFromWork() {
-  const item = subItem.value;
+  const item = subItems.value.find((i) => i.id === withdrawId.value);
   if (!item) return;
   withdrawing.value = true;
   // a delete that the database refuses silently removes nothing: ask for the removed row back
@@ -356,7 +363,8 @@ async function sendToWork() {
   if (error?.code === "42703") ({ data: created, error } = await supabase.from("work_items").insert(row).select("id").single());
   if (error || !created) {
     sendingToWork.value = false;
-    toast.add({ title: t("crm.work.sendFailed"), description: error?.message, color: "error" });
+    // 23505: the database still allows one request per deal (the update that lifts this is not applied yet)
+    toast.add({ title: t("crm.work.sendFailed"), description: error?.code === "23505" ? t("crm.work.oneRequestOnly") : error?.message, color: "error" });
     return;
   }
   // the files belong to the deal too (its Files tab), and point at this request
@@ -1467,7 +1475,7 @@ function isPastDue(iso: string | null) {
               <UButton v-if="canEdit" icon="i-lucide-sticky-note" :label="t('crm.deals.quickNote')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-amber-400 !text-gray-900 hover:!bg-amber-300" @click="focusNote" />
               <UButton v-if="canEdit" icon="i-lucide-calendar-plus" :label="t('crm.deals.timeline.scheduleActivityButton')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-violet-500 !text-white hover:!bg-violet-400 disabled:!opacity-50" :disabled="upcomingActivities.length > 0" @click="openScheduleModal" />
               <UButton v-if="canRequestVisit" icon="i-lucide-map-pin-plus" :label="t('crm.visits.requestFromDeal')" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-teal-500 !text-white hover:!bg-teal-400" @click="openVisitModal" />
-              <UButton v-if="subPipeline && !subItem && canSendToWork" icon="i-lucide-send" :label="t('crm.work.send', { name: subPipeline.name })" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-emerald-600 !text-white hover:!bg-emerald-500" @click="openSend" />
+              <UButton v-if="subPipeline && !subItems.length && canSendToWork" icon="i-lucide-send" :label="t('crm.work.send', { name: subPipeline.name })" size="lg" color="neutral" variant="solid" class="justify-center border-0 !bg-emerald-600 !text-white hover:!bg-emerald-500" @click="openSend" />
             </div>
           </section>
 
@@ -1518,31 +1526,42 @@ function isPastDue(iso: string | null) {
               {{ t("crm.deals.reason") }}: <span class="text-highlighted">{{ currentReasonName }}</span>
             </p>
           </div>
-            <!-- The workflow this stage hands the deal to -->
+            <!-- The workflow this stage hands the deal to: every request sent there -->
             <div v-if="subPipeline" class="space-y-3 border-t border-default pt-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-                <UIcon name="i-lucide-git-fork" class="size-5 shrink-0 text-primary" />
-                <span class="font-medium text-highlighted">{{ subPipeline.name }}</span>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                  <UIcon name="i-lucide-git-fork" class="size-5 shrink-0 text-primary" />
+                  <span class="font-medium text-highlighted">{{ subPipeline.name }}</span>
+                  <KBadge v-if="subItems.length > 1" :label="String(subItems.length)" tone="neutral" />
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <UButton v-if="subItems.length && canOpenBoard" :to="`/technical-office/${subPipeline.id}`" color="neutral" variant="outline" icon="i-lucide-kanban" :label="t('crm.work.openBoard')" />
+                  <UButton v-if="canSendNew" icon="i-lucide-send" :label="subItems.length ? t('crm.work.sendAnother') : t('crm.work.send', { name: subPipeline.name })" @click="openSend" />
+                </div>
               </div>
-              <div v-if="subItem" class="flex flex-wrap items-center gap-2">
-                <UButton v-if="canOpenBoard" :to="`/technical-office/${subPipeline.id}`" color="neutral" variant="outline" icon="i-lucide-kanban" :label="t('crm.work.openBoard')" />
-                <UButton v-if="canWithdraw" color="error" variant="ghost" icon="i-lucide-undo-2" :label="t('crm.work.withdraw')" @click="askWithdraw" />
+              <div v-for="(item, n) in subItems" :key="item.id" class="space-y-2 rounded-[14px] border border-default p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <span class="font-semibold text-highlighted">{{ t("crm.work.requestNumber", { n: requestNumber(n) }) }}</span>
+                    <span>{{ formatDMY(item.created_at) }}</span>
+                    <span v-if="item.deadline">· {{ t("crm.work.deadline") }}: {{ formatDMYTime(item.deadline, locale) }}</span>
+                  </div>
+                  <UButton v-if="canWithdraw(item)" color="error" variant="ghost" size="xs" icon="i-lucide-undo-2" :label="t('crm.work.withdraw')" @click="askWithdraw(item)" />
+                </div>
+                <p v-if="item.request_note" class="whitespace-pre-line text-sm text-toned">{{ item.request_note }}</p>
+                <!-- where this request is in the workflow -->
+                <ol class="flex flex-wrap items-center gap-1.5">
+                  <li
+                    v-for="(st, i) in subStages"
+                    :key="st.id"
+                    class="rounded-full border px-3 py-1 text-xs"
+                    :class="i === stageIndexOf(item) ? 'border-success bg-success text-inverted font-semibold' : i < stageIndexOf(item) ? 'border-success/40 bg-success/10 text-success' : 'border-default text-muted'"
+                  >
+                    {{ st.name }}
+                  </li>
+                </ol>
               </div>
-              <UButton v-else-if="canSendNew" icon="i-lucide-send" :label="t('crm.work.send', { name: subPipeline.name })" @click="openSend" />
             </div>
-            <!-- Where the deal is in the workflow -->
-            <ol v-if="subItem" class="flex flex-wrap items-center gap-1.5">
-              <li
-                v-for="(s, i) in subStages"
-                :key="s.id"
-                class="rounded-full border px-3 py-1 text-xs"
-                :class="i === subStageIndex ? 'border-success bg-success text-inverted font-semibold' : i < subStageIndex ? 'border-success/40 bg-success/10 text-success' : 'border-default text-muted'"
-              >
-                {{ s.name }}
-              </li>
-            </ol>
-          </div>
           </section>
 
           <!-- Write a note -->

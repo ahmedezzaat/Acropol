@@ -1259,6 +1259,12 @@
       "unknownDeal": "Deal"
     },
     "work": {
+      "shownOf": "{shown} of {total}",
+      "sendAnother": "Send another request",
+      "requestNumber": "Request {n}",
+      "oneRequestOnly": "The database still allows one request per deal. The update needs to be applied first.",
+      "search": "Search by contact name, company or phone",
+      "noMatch": "No matches",
       "send": "Send to {name}",
       "sent": "Sent to {name}",
       "inBoard": "{name}: {stage}",
