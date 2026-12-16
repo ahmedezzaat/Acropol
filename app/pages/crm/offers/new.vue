@@ -83,6 +83,17 @@ const qty = reactive<Record<string, number>>({ ...(old?.qty ?? {}) });
 const typedPrice = ref<number | null>(null);
 const kwp = computed(() => Number(form.targetKwp) || 0);
 
+// the profit margin of this offer; empty means the station size's default. A revision keeps the one typed before.
+const margin = ref<number | null>(null);
+if (fromId && hasPermission("crm_offers", "view_cost")) {
+  const { data: kept } = await useAsyncData(`solar-margin-${fromId}`, async () => {
+    const { data } = await supabase.from("solar_quotation_costs").select("data").eq("quotation_id", fromId).maybeSingle();
+    return (data?.data?.typedMargin ? Number(data.data.margin_pct) : null) as number | null;
+  });
+  margin.value = kept.value ?? null;
+}
+const typedQty = () => (margin.value === null ? { ...qty } : { ...qty, _margin: margin.value });
+
 // the database picks the components, the quantities and the price
 const computed_ = ref<SolarComputed | null>(null);
 const calculating = ref(false);
@@ -96,7 +107,7 @@ async function calculate() {
     calculating.value = false;
     return;
   }
-  const { data, error } = await supabase.rpc("solar_compute", { p_category: "on_grid", p_kwp: kwp.value, p_picks: { ...picks }, p_qty: { ...qty } });
+  const { data, error } = await supabase.rpc("solar_compute", { p_category: "on_grid", p_kwp: kwp.value, p_picks: { ...picks }, p_qty: typedQty() });
   if (mine !== asked) return;
   calculating.value = false;
   failed.value = error?.message ?? "";
@@ -111,6 +122,7 @@ function recalculate() {
 watch(kwp, () => {
   for (const k of Object.keys(qty)) delete qty[k];
   typedPrice.value = null;
+  margin.value = null;
   recalculate();
 });
 watch(vatIncluded, () => (typedPrice.value = null));
@@ -127,6 +139,11 @@ function pick(key: string, id: string) {
 function setQty(key: string, v: string | number) {
   if (v === "") delete qty[key];
   else qty[key] = Number(v);
+  recalculate();
+}
+function setMargin(v: string | number) {
+  margin.value = v === "" ? null : Math.max(0, Number(v));
+  typedPrice.value = null;
   recalculate();
 }
 function setPrice(v: string | number) {
@@ -163,7 +180,7 @@ const data = computed<SolarOfferData | null>(() => {
     vatIncluded: vatIncluded.value,
     vatPct: c.vatPct,
     picks: c.picks,
-    qty: { ...qty },
+    qty: typedQty(),
     panels: c.panels,
     panelWp: c.panelWp,
     panelBrand: c.panelBrand,
@@ -289,6 +306,9 @@ async function save() {
             <UFormField :label="t('offers.priceMode')">
               <USelect v-model="vatIncluded" :items="[{ label: t('offers.exclVat'), value: false }, { label: t('offers.inclVat', { pct: computed_?.vatPct ?? settings.vatPct }), value: true }]" value-key="value" class="w-full" />
             </UFormField>
+            <UFormField v-if="boss && computed_?.cost" :label="t('offers.margin')" :help="t('offers.marginHelp', { pct: computed_.cost.stationMargin })">
+              <UInput :model-value="(margin ?? computed_.cost.stationMargin) as never" type="number" min="0" step="0.5" class="w-full" @change="(e: Event) => setMargin((e.target as HTMLInputElement).value)" />
+            </UFormField>
             <UFormField :label="t('offers.price')" :help="boss && typedPrice !== null ? t('offers.priceTyped', { price: money(autoPrice) }) : t('offers.priceAuto')">
               <UInput v-if="boss" :model-value="(typedPrice ?? (autoPrice || '')) as never" type="number" min="0" class="w-full" @update:model-value="setPrice" />
               <p v-else class="text-2xl font-bold text-highlighted"><bdi dir="ltr">{{ autoPrice ? money(autoPrice) : "—" }} EGP</bdi></p>
@@ -332,7 +352,7 @@ async function save() {
           <details v-if="computed_?.cost" class="kords-card p-4 text-sm">
             <summary class="cursor-pointer font-semibold text-highlighted">{{ t("offers.costTitle") }}</summary>
             <p class="mt-2">{{ t("offers.costLine", { cost: money(computed_.cost.cost), price: money(computed_.cost.excl), margin: money(computed_.cost.margin) }) }}</p>
-            <p v-if="computed_.cost.stationMargin != null" class="text-muted">{{ t("offers.stationMargin", { pct: computed_.cost.stationMargin }) }}</p>
+            <p v-if="computed_.cost.stationMargin != null" class="text-muted">{{ t("offers.stationMargin", { pct: computed_.cost.margin_pct ?? computed_.cost.stationMargin }) }}</p>
             <table class="mt-2 w-full text-xs" dir="ltr">
               <thead class="text-muted"><tr><th class="text-start">Item</th><th>{{ t("offers.supplier") }}</th><th>{{ t("offers.cost") }}</th><th>{{ t("offers.sell") }}</th></tr></thead>
               <tbody>

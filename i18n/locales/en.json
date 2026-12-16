@@ -77,7 +77,7 @@
     "costTitle": "Cost and margin (not printed)",
     "cost": "Cost",
     "sell": "Selling",
-    "margin": "Margin",
+    "margin": "Profit margin %",
     "supplier": "Supplier",
     "costLine": "Cost {cost} · price {price} · margin {margin} (without VAT)",
     "pricing": "Pricing",
@@ -153,7 +153,7 @@
     "addMargin": "Add a size",
     "quickSizes": "One-click sizes",
     "quickSizesHint": "Comma separated, like 3, 5, 10, 15, 20",
-    "stationMargin": "Station margin {pct}%",
+    "stationMargin": "Margin used: {pct}%",
     "save25": {
       "title": "Savings and payback",
       "hint": "Enter the client's bill or consumption to add the savings page. Leave empty if unknown.",
@@ -175,7 +175,8 @@
       "year": "Year {n}",
       "price": "Price per kWh (EGP)"
     },
-    "agentNoPhone": "{name} has no phone number on the system, so none will show on the offer."
+    "agentNoPhone": "{name} has no phone number on the system, so none will show on the offer.",
+    "marginHelp": "Default for this station size: {pct}%. Clear the box to go back to it."
   },
   "pages": {
     "index": {

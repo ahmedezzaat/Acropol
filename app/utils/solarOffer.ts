@@ -97,7 +97,8 @@ export interface SolarCost {
   cost: number;
   excl: number;
   margin: number;
-  stationMargin?: number;
+  stationMargin?: number; // the size's default
+  margin_pct?: number; // the one this price uses
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
