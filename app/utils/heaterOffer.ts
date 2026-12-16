@@ -22,6 +22,7 @@ export interface HeaterSettings {
 }
 export interface HeaterItem extends HeaterModel {
   qty: number;
+  listPrice?: number; // the price list's, when "price" was typed over it
 }
 export interface HeaterPayment {
   pct: number;
@@ -35,6 +36,7 @@ export interface HeaterOfferData {
   date: string; // YYYY-MM-DD
   validityDays: number;
   items: HeaterItem[];
+  discount?: number; // EGP off the sum of the lines; "total" is what is left
   total: number;
   vatIncluded: boolean;
   payments: HeaterPayment[];
@@ -126,7 +128,7 @@ const en = {
   heaterDesc: (collectors: number, area: number) =>
     `${collectors} × flat-plate collector (${area} m²), double-jacket glass-enamelled storage tank, installation materials and accessories: flat roof mounting and fixing kit, solar fluid, connection kit, safety, pressure relief and non-return valves, gauges, air vents.`,
   greek: "All offered items are made in Greece.",
-  total: "Total price", withVat: "Including VAT", withoutVat: "Excluding VAT", egp: "EGP",
+  total: "Total price", subtotal: "Price before discount", discount: "Discount", afterDiscount: "Total price after discount", withVat: "Including VAT", withoutVat: "Excluding VAT", egp: "EGP",
   payment: "Payment terms", delivery: "Delivery",
   validity: (days: number, from: string, until: string) => `This offer is valid for ${days} days from ${from} (until ${until}).`,
   terms: "Warranty, conditions & acceptance",
@@ -190,7 +192,7 @@ const ar: typeof en = {
   heaterDesc: (collectors, area) =>
     `${collectors === 1 ? "مجمع شمسي مسطح" : `${collectors} مجمعات شمسية مسطحة`} (${area} م²)، خزان حراري مزدوج مبطن بالإينامل، ومهمات وإكسسوارات التركيب: شاسيه وأدوات التثبيت، سائل شمسي، وصلات، صمامات أمان وتنفيس وعدم رجوع، عدادات، ومخارج هواء.`,
   greek: "جميع المكونات المقدمة صناعة يونانية.",
-  total: "السعر الإجمالي", withVat: "شامل ضريبة القيمة المضافة", withoutVat: "غير شامل ضريبة القيمة المضافة", egp: "جنيه",
+  total: "السعر الإجمالي", subtotal: "السعر قبل الخصم", discount: "الخصم", afterDiscount: "السعر بعد الخصم", withVat: "شامل ضريبة القيمة المضافة", withoutVat: "غير شامل ضريبة القيمة المضافة", egp: "جنيه",
   payment: "شروط الدفع", delivery: "التوريد",
   validity: (days, from, until) => `هذا العرض ساري لمدة ${days} أيام من ${from} (حتى ${until}).`,
   terms: "الضمان والشروط والموافقة",

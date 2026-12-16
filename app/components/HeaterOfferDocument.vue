@@ -174,7 +174,13 @@ const rigs = [
           </tbody>
         </table>
         <p class="note">{{ h.greek }}</p>
-        <div class="total"><div><span>{{ h.total }}</span><small>{{ d.vatIncluded ? h.withVat : h.withoutVat }}</small></div><b>{{ money(d.total) }}<small>{{ h.egp }}</small></b></div>
+        <table v-if="d.discount" class="kv less">
+          <tbody>
+            <tr><td>{{ h.subtotal }}</td><td><bdi>{{ money(d.total + d.discount) }} {{ h.egp }}</bdi></td></tr>
+            <tr><td>{{ h.discount }}</td><td><bdi dir="ltr">- {{ money(d.discount) }}</bdi> {{ h.egp }}</td></tr>
+          </tbody>
+        </table>
+        <div class="total"><div><span>{{ d.discount ? h.afterDiscount : h.total }}</span><small>{{ d.vatIncluded ? h.withVat : h.withoutVat }}</small></div><b>{{ money(d.total) }}<small>{{ h.egp }}</small></b></div>
         <h3><em />{{ h.payment }}</h3>
         <div class="pay">
           <div v-for="(p, i) in d.payments" :key="i" :class="i ? 'b' : 'a'"><b>{{ p.pct }}%</b><span>{{ usual(p.label) }}</span><strong>{{ money((d.total * p.pct) / 100) }} {{ h.egp }}</strong></div>
@@ -236,5 +242,6 @@ const rigs = [
   & .spec-blocks h4 { color: #0b2e57; font-weight: 700; margin-bottom: 1mm; }
   & .fin.heat td:nth-child(2) span { display: block; font-size: 8.5pt; color: #6b7a8f; }
   & .box.wide { margin-top: 2mm; }
+  & .kv.less { margin-top: 4mm; }
 }
 </style>
