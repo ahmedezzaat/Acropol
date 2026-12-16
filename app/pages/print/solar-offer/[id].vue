@@ -21,6 +21,14 @@ const { data: cost } = await useAsyncData(`solar-offer-cost-${id}`, async () => 
   return (data?.data ?? null) as SolarCost | null;
 });
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
+// the language it was saved in, or the other one just for looking and downloading
+const own = computed<SolarLang>(() => offer.value?.data.lang ?? "en");
+const picked = ref<SolarLang | null>(null);
+const lang = computed(() => picked.value ?? own.value);
+const langItems = [{ label: "English", value: "en" }, { label: "العربية", value: "ar" }];
+function setLang(v: string) {
+  picked.value = v as SolarLang;
+}
 const refNo = computed(() => (offer.value ? solarRef(offer.value.seq, offer.value.revision) : ""));
 // the name the saved PDF gets
 useHead({ title: computed(() => (offer.value ? `${refNo.value} - ${offer.value.data.clientName}` : "")) });
@@ -40,7 +48,7 @@ async function download() {
   busy.value = true;
   try {
     // the filed copy, when there is one this person may open
-    if (o.file) {
+    if (o.file && lang.value === own.value) {
       const { data } = await supabase.storage.from("deal-attachments").createSignedUrl(o.file.storage_path, 60, { download: o.file.file_name });
       if (data?.signedUrl) {
         window.location.assign(data.signedUrl);
@@ -52,10 +60,10 @@ async function download() {
     await nextTick();
     // only the person who made it files it, and only once
     const mine = o.created_by === me.value?.sub;
-    const done = await make(pdfRoot.value!, { id: o.id, dealId: o.deal_id, refNo: refNo.value, client: o.data.clientName, hasFile: !!o.attachment_id || !mine });
+    const done = await make(pdfRoot.value!, { id: o.id, dealId: o.deal_id, refNo: refNo.value, client: o.data.clientName, hasFile: !!o.attachment_id || !mine || lang.value !== own.value });
     saveBlob(done.blob, done.name);
     if (done.problem) toast.add({ title: t("offers.fileFailed"), description: done.problem, color: "warning" });
-    else if (mine && !o.attachment_id) await refresh();
+    else if (mine && !o.attachment_id && lang.value === own.value) await refresh();
   } catch (e) {
     toast.add({ title: t("offers.fileFailed"), description: (e as Error).message, color: "error" });
   }
@@ -67,6 +75,7 @@ async function download() {
 <template>
   <div class="offer-wrap">
     <div class="offer-toolbar">
+      <USelect :model-value="lang" :items="langItems" value-key="value" class="w-32" :aria-label="t('offers.language')" @update:model-value="(v: string) => setLang(v)" />
       <UButton icon="i-lucide-download" :label="t('offers.download')" :loading="busy" :disabled="!offer" @click="download" />
       <UButton icon="i-lucide-printer" color="neutral" variant="outline" :label="t('offers.print')" :disabled="!offer" @click="doPrint" />
       <UButton v-if="offer && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
@@ -78,8 +87,8 @@ async function download() {
     <p v-if="status === 'pending'" class="offer-empty">…</p>
     <p v-else-if="!offer" class="offer-empty">{{ t("offers.notFound") }}</p>
     <template v-else>
-      <div class="offer-sheet"><SolarOfferDocument :data="offer.data" :ref-no="refNo" /></div>
-      <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true"><SolarOfferDocument :data="offer.data" :ref-no="refNo" /></div>
+      <div class="offer-sheet"><SolarOfferDocument :data="offer.data" :ref-no="refNo" :lang="lang" /></div>
+      <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true"><SolarOfferDocument :data="offer.data" :ref-no="refNo" :lang="lang" /></div>
     </template>
   </div>
 </template>

@@ -42,6 +42,10 @@ async function save() {
     qty: d.qty ?? {},
     margin: c?.typedMargin ? Number(c.margin_pct) : null,
     edits: c?.edits ?? {},
+    lang: d.lang ?? "en",
+    scope: d.scope,
+    excludes: d.excludes,
+    prerequisites: d.prerequisites,
   };
   const { error } = await supabase.from("solar_offer_templates").upsert({ name: name.value.trim(), data, updated_at: new Date().toISOString() }, { onConflict: "name" });
   if (error) return failed(error.message);

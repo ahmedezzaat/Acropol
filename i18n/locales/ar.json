@@ -211,7 +211,18 @@
       "choose": "اختار نموذج",
       "delete": "حذف النموذج",
       "deleteConfirm": "تحذف النموذج «{name}»؟"
-    }
+    },
+    "terms": {
+      "title": "يشمل ولا يشمل",
+      "count": "{yes} يشمل · {no} لا يشمل",
+      "work": "البند",
+      "description": "الوصف",
+      "included": "يشمل",
+      "notIncluded": "لا يشمل",
+      "add": "إضافة بند",
+      "reset": "رجوع للنص الأساسي"
+    },
+    "language": "لغة العرض"
   },
   "pages": {
     "index": {

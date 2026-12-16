@@ -78,6 +78,32 @@ const { data: agent } = await useAsyncData(
 
 const boss = computed(() => hasPermission("crm_offers", "configure")); // may type another price or quantity
 const vatIncluded = ref(old?.vatIncluded ?? false);
+// what the offer includes and leaves out: the settings' text unless changed here (a revision keeps its own)
+type Terms = Pick<SolarOfferData, "scope" | "excludes" | "prerequisites">;
+const lang = ref<SolarLang>(old?.lang ?? "en");
+const langItems = [{ label: "English", value: "en" }, { label: "العربية", value: "ar" }];
+// the usual lines follow the offer's language; anything typed stays as it is
+const said = (line: string) => solarUsualLine(line, lang.value);
+function termsFrom(source?: Partial<Terms>) {
+  const usual = settings.value;
+  return {
+    scope: (source?.scope ?? usual?.scope ?? []).map((x) => ({ work: said(x.work), description: said(x.description), included: x.included })),
+    excludes: (source?.excludes ?? usual?.excludes ?? []).map(said).join("\n"),
+    prerequisites: (source?.prerequisites ?? usual?.prerequisites ?? []).map(said).join("\n"),
+  };
+}
+function setLang(value: SolarLang) {
+  lang.value = value;
+  const t = terms.value;
+  terms.value = termsFrom({ scope: t.scope, excludes: t.excludes.split("\n"), prerequisites: t.prerequisites.split("\n") });
+}
+const terms = ref(termsFrom(old));
+// an offer that included VAT was saved without the VAT line: bring it back, it is filtered again when printed
+if (old?.vatIncluded) terms.value.excludes = [terms.value.excludes, ...(settings.value?.excludes ?? []).filter(solarIsVatLine).map(said)].filter(Boolean).join("\n");
+function resetTerms() {
+  terms.value = termsFrom();
+}
+const typedLines = (text: string) => text.split("\n").map((x) => x.trim()).filter(Boolean);
 const picks = reactive<Record<string, string>>({ ...(old?.picks ?? {}) });
 const qty = reactive<Record<string, number>>({ ...(old?.qty ?? {}) });
 const typedPrice = ref<number | null>(null);
@@ -129,6 +155,8 @@ async function applyTemplate(id: string) {
     Object.assign(into, JSON.parse(JSON.stringify(values ?? {})));
   }
   margin.value = d.margin;
+  lang.value = d.lang ?? "en";
+  terms.value = termsFrom(d);
   typedPrice.value = null;
   recalculate();
 }
@@ -267,9 +295,10 @@ const data = computed<SolarOfferData | null>(() => {
     savings: savings.value,
     agent: agent.value?.name ? agent.value : undefined,
     designBasis: solarDesignBasis(s.lines ?? [], c.boq, kwp.value, actual),
-    scope: s.scope,
-    prerequisites: s.prerequisites,
-    excludes: vatIncluded.value ? s.excludes.filter((x) => !/^vat\b/i.test(x)) : s.excludes,
+    scope: terms.value.scope.filter((x) => x.work.trim()),
+    prerequisites: typedLines(terms.value.prerequisites),
+    excludes: typedLines(terms.value.excludes).filter((x) => !(vatIncluded.value && solarIsVatLine(x))),
+    lang: lang.value,
   };
 });
 const savingsResult = computed(() => (data.value?.savings ? solarSavingsYears(data.value.savings, solarActualKwp(data.value.panels, data.value.panelWp), data.value.total) : null));
@@ -359,6 +388,9 @@ async function save() {
                 <UButton v-if="templateId" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('offers.template.delete')" @click="deleteTemplate" />
               </div>
             </UFormField>
+            <UFormField :label="t('offers.language')">
+              <USelect :model-value="lang" :items="langItems" value-key="value" class="w-full" @update:model-value="(v: string) => setLang(v as SolarLang)" />
+            </UFormField>
             <UFormField :label="t('offers.category')">
               <USelect model-value="on_grid" :items="[{ label: 'On-Grid Solar PV', value: 'on_grid' }]" value-key="value" class="w-full" />
             </UFormField>
@@ -439,6 +471,8 @@ async function save() {
               </div>
             </div>
           </section>
+
+          <OfferTerms v-model="terms" @reset="resetTerms" />
 
           <details v-if="computed_?.cost" class="kords-card p-4 text-sm">
             <summary class="cursor-pointer font-semibold text-highlighted">{{ t("offers.costTitle") }}</summary>

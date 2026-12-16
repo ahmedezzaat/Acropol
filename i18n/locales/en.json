@@ -211,7 +211,18 @@
       "choose": "Pick a template",
       "delete": "Delete template",
       "deleteConfirm": "Delete the template “{name}”?"
-    }
+    },
+    "terms": {
+      "title": "Included / not included",
+      "count": "{yes} included · {no} not",
+      "work": "Item",
+      "description": "Description",
+      "included": "Included",
+      "notIncluded": "Not included",
+      "add": "Add item",
+      "reset": "Back to the default text"
+    },
+    "language": "Offer language"
   },
   "pages": {
     "index": {

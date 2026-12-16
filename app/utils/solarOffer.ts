@@ -50,6 +50,7 @@ export interface SolarBoqRow {
 }
 // a saved offer keeps all of this, so it prints the same after the settings change
 export interface SolarOfferData {
+  lang?: "en" | "ar"; // the language of the printed offer; English when absent
   clientName: string;
   targetKwp: number;
   mounting: SolarMounting;
@@ -110,14 +111,6 @@ export function solarDesignBasis(rules: SolarLineRule[], boq: SolarBoqRow[], tar
     .filter((r) => r.basis !== "fixed" && ["dc", "tray"].includes(r.key))
     .map((r) => `${r.component} ${round2(r.qty)} ${boq.find((b) => b.key === r.key)?.unit ?? ""} per ${r.basis === "per_kwp" ? "kWp" : "module"}`);
   return [`Design target ${targetKwp} kWp; actual ${actualKwp} kWp`, "Maximum 8 modules per string", "Maximum DC/AC ratio 1.25", ...rates, "Grid-tied with net-metering"];
-}
-
-// the short list on the price page, from the same quantities
-export function solarPriceLines(d: SolarOfferData): { item: string; description: string; qty: string }[] {
-  return [
-    ...d.boq.map((r) => ({ item: r.component, description: `${r.brand.replace(/ or equivalent$/i, "")} · ${r.spec}`, qty: `${r.qty ?? 0} ${r.unit}` })),
-    { item: "Installation & mobilisation", description: "System installation and delivery", qty: "1 set" },
-  ];
 }
 
 // catalog lines of the categories that have no offer yet (hybrid, off-grid, pumping)
@@ -190,5 +183,10 @@ export interface SolarOfferTemplate {
   picks: Record<string, string>;
   qty: Record<string, number>;
   margin: number | null;
+  lang?: "en" | "ar";
   edits: Record<string, Record<string, string | number>>;
+  // absent in templates saved before these could be changed
+  scope?: SolarScopeLine[];
+  excludes?: string[];
+  prerequisites?: string[];
 }
