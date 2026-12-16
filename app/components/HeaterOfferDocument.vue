@@ -91,7 +91,12 @@ const rigs = [
           <div><b>17,000+</b><span>{{ x.collectors }}</span></div>
         </div>
         <h3><em />{{ h.photos }}</h3>
-        <figure class="shot"><img src="/offer/heater/dimas.jpg" alt="Dimas solar water heater" /></figure>
+        <figure class="shot banner"><img src="/offer/heater/dimas.jpg" alt="Dimas solar water heater" /></figure>
+        <h3><em />{{ h.numbers }}</h3>
+        <div class="maker">
+          <img src="/offer/heater/factory.jpg" alt="Dimas" />
+          <div><p v-for="f in h.facts" :key="f[0]"><b dir="ltr">{{ f[0] }}</b><span>{{ f[1] }}</span></p></div>
+        </div>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">2 / {{ pages }}</span></footer>
     </section>
@@ -138,8 +143,7 @@ const rigs = [
       <div class="title"><i>04</i><h2>{{ h.tankTitle }}</h2></div>
       <div class="content">
         <img class="diagram" src="/offer/heater/tank.jpg" alt="" />
-        <ol class="specs"><li v-for="(l, i) in h.tank" :key="i"><i>{{ "ABCDEFGH"[i] }}</i><span><bdi>{{ l }}</bdi></span></li></ol>
-        <p class="note">{{ h.anode }}</p>
+        <ol class="specs"><li v-for="(l, i) in h.tank" :key="i"><i>{{ i + 1 }}</i><span><bdi>{{ l }}</bdi></span></li></ol>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">5 / {{ pages }}</span></footer>
     </section>
@@ -149,7 +153,7 @@ const rigs = [
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>{{ x.offer }} <bdi dir="ltr">{{ refNo }}</bdi></b><span><bdi dir="ltr">{{ date }}</bdi></span></div></header>
       <div class="title"><i>05</i><h2>{{ h.collectorTitle }}</h2></div>
       <div class="content">
-        <img class="diagram" src="/offer/heater/collector.jpg" alt="" />
+        <img class="diagram tall" src="/offer/heater/collector.jpg" alt="" />
         <ol class="specs"><li v-for="(l, i) in h.collector" :key="i"><i>{{ i + 1 }}</i><span><bdi>{{ l }}</bdi></span></li></ol>
         <div class="spec-blocks">
           <div v-for="b in h.blocks" :key="b.title">
@@ -184,6 +188,7 @@ const rigs = [
           </tbody>
         </table>
         <div class="total"><div><span>{{ d.discount ? h.afterDiscount : h.total }}</span><small>{{ d.vatIncluded ? h.withVat : h.withoutVat }}</small></div><b>{{ money(d.total) }}<small>{{ h.egp }}</small></b></div>
+        <p class="covered">{{ h.warrantyLine(d.warranty.collectorYears, d.warranty.tankYears) }}</p>
         <h3><em />{{ h.payment }}</h3>
         <div class="pay">
           <div v-for="(p, i) in d.payments" :key="i" :class="i ? 'b' : 'a'"><b>{{ p.pct }}%</b><span>{{ usual(p.label) }}</span><strong>{{ money((d.total * p.pct) / 100) }} {{ h.egp }}</strong></div>
@@ -193,6 +198,7 @@ const rigs = [
           <p><bdi>{{ usual(d.delivery) }}</bdi></p>
         </template>
         <p class="note">{{ h.validity(d.validityDays, date, until) }}</p>
+        <figure class="whole"><img src="/offer/heater/system.jpg" alt="Dimas" /><figcaption>{{ h.illustration }}</figcaption></figure>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">7 / {{ pages }}</span></footer>
     </section>
@@ -237,6 +243,7 @@ const rigs = [
 <style>
 .sq {
   & .diagram { display: block; width: auto; height: auto; max-width: 140mm; max-height: 78mm; margin: 0 auto 5mm; border-radius: 3mm; }
+  & .diagram.tall { max-height: 95mm; }
   & .specs { list-style: none; font-size: 9pt; }
   & .specs li { display: flex; gap: 2.5mm; margin-bottom: 1.6mm; }
   & .specs li i { flex: none; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: #0b2e57; color: #fff; font-style: normal; font-size: 8pt; font-weight: 700; text-align: center; line-height: 5.2mm; }
@@ -246,6 +253,17 @@ const rigs = [
   & .fin.heat td:nth-child(2) span { display: block; font-size: 8.5pt; color: #6b7a8f; }
   & .box.wide { margin-top: 2mm; }
   & .kv.less { margin-top: 4mm; }
+  & .covered { margin-top: 2mm; font-size: 10pt; font-weight: 700; color: #0b2e57; }
+  & figure.whole { margin-top: 1mm; text-align: center; }
+  & figure.whole img { display: block; width: auto; height: auto; max-height: 30mm; margin: 0 auto; }
+  & figure.whole figcaption { font-size: 7.5pt; color: #6b7a8f; }
+  & figure.shot.banner img { width: 88%; margin: 0 auto; }
+  & .maker { display: grid; grid-template-columns: 3fr 2fr; gap: 3mm; align-items: stretch; }
+  & .maker img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 2.5mm; }
+  & .maker > div { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; }
+  & .maker p { background: #f6f9fc; border-radius: 2.5mm; padding: 2mm 1mm; text-align: center; }
+  & .maker b { display: block; font-size: 13pt; font-weight: 800; color: #0b2e57; }
+  & .maker span { display: block; font-size: 7.5pt; color: #6b7a8f; }
   & .certs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; }
   & .certs > div { border: 0.3mm solid #dbe3ee; border-radius: 2.5mm; padding: 2.5mm 1mm; text-align: center; }
   & .certs img { display: block; width: 17mm; height: 17mm; object-fit: contain; margin: 0 auto 1mm; }
