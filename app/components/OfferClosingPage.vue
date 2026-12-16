@@ -13,7 +13,7 @@ const phone = "+2 0100 203 8000";
     <p class="motto">{{ x.motto }}</p>
     <div class="reach">
       <div><span>{{ x.sales }}</span><b><bdi dir="ltr">{{ phone }}</bdi></b></div>
-      <div><span>{{ x.maintenance }}</span><b><bdi dir="ltr">+2 0100 793 5000</bdi></b></div>
+      <div><span>{{ x.maintenance }}</span><b v-for="n in MAINTENANCE_PHONES" :key="n"><bdi dir="ltr">{{ n }}</bdi></b></div>
       <div><span>{{ x.email }}</span><b><bdi dir="ltr">info@acropol.com.eg</bdi></b></div>
       <div><span>{{ x.website }}</span><b><bdi dir="ltr">www.acropol.com.eg</bdi></b></div>
     </div>

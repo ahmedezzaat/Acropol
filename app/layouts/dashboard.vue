@@ -21,7 +21,7 @@ const resourceRoutes: Record<string, string> = {
 };
 
 // leads, deals, contracts, visits; anything else keeps its place after them
-const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_offers", "crm_customers", "crm_visits"];
+const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_customers", "crm_visits"];
 
 const route = useRoute();
 
@@ -50,10 +50,11 @@ const canSettings = computed(() => isAdmin.value || hasAnyModulePermission("sett
 
 function moduleLinks(m: (typeof MODULES)[number]): NavigationMenuItem[] {
   // Quotes is temporarily hidden from navigation — see crm/deals/[id].vue
-  // for the matching hide on the deal page.
+  // for the matching hide on the deal page. Price offers have their own tile on
+  // the home page instead of a place in the CRM menu.
   const resourceLinks = m.resources
     // Leads has its own "view" permission for the tab.
-    .filter((r) => (r.key === "crm_leads" ? hasPermission("crm_leads", "view") : hasAnyModulePermission(r.key)) && r.key !== "crm_quotes" && r.key !== "crm_chats")
+    .filter((r) => (r.key === "crm_leads" ? hasPermission("crm_leads", "view") : hasAnyModulePermission(r.key)) && r.key !== "crm_quotes" && r.key !== "crm_offers" && r.key !== "crm_chats")
     // the order of the CRM menu: contracts, then visits (the others keep the order they have)
     .sort((x, y) => CRM_MENU_ORDER.indexOf(x.key) - CRM_MENU_ORDER.indexOf(y.key))
     // the customers permission now opens the contracts page, named "العقود" in the menu

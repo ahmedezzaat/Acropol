@@ -246,7 +246,7 @@
       "payLabel": "When it is paid",
       "payTotal": "The payments add up to {n}%, not 100%",
       "delivery": "Delivery",
-      "priceChanged": "Prices are from the current list; the previous offer totalled {old} EGP.",
+      "priceChanged": "The previous offer totalled {old} EGP.",
       "vat": "Prices include VAT",
       "defaults": "Offer defaults",
       "downPct": "Down payment %",
@@ -254,7 +254,12 @@
       "warTank": "Tank warranty (years)",
       "warParts": "Other parts warranty (years)",
       "maintenance": "Free maintenance (months)",
-      "badSizes": "Each size must be different, with a price and collector count above zero"
+      "badSizes": "Each size must be different, with a price and collector count above zero",
+      "listPrice": "List price",
+      "unitPrice": "Unit price (EGP)",
+      "discountPct": "Discount %",
+      "discountAmount": "Discount (EGP)",
+      "subtotal": "Before discount"
     }
   },
   "pages": {
@@ -795,7 +800,7 @@
       "allAgents": "All sales agents ({count})",
       "noAgents": "There are no sales agents. Mark users as \"sales agent\" on the users page, otherwise deals stay unassigned.",
       "oneAgent": "Only one agent in this rule: a deal withdrawn from them stays unassigned.",
-      "reassignNote": "A deal never goes back to an agent it was withdrawn from. When nobody is left it stays unassigned. The new agent gets the full time.",
+      "reassignNote": "A deal never goes back to an agent it was withdrawn from. When nobody is left it stays unassigned. The new agent gets the full time. A deal only goes to an agent in the same team as its holder (agents in no team pass among themselves); with nobody available in the team it is left unassigned.",
       "title": "Automation Rules",
       "description": "Rules that work on deals by themselves. Each rule watches one stage of one pipeline; when a deal stays there for the set number of hours it is withdrawn from its owner: either left unassigned or given to another sales agent.",
       "noRules": "No automation rules yet.",

@@ -133,7 +133,7 @@ const panels = [
           <figure class="shot"><img src="/offer/pgesco-10kwp.jpg" alt="" /><figcaption><b><bdi dir="ltr">10 kWp</bdi></b> On-Grid · PGESCo</figcaption></figure>
           <figure class="shot"><img src="/offer/farm-10kwp.jpg" alt="" /><figcaption><b><bdi dir="ltr">10 kWp</bdi></b> On-Grid · {{ x.olive }}</figcaption></figure>
         </div>
-        <p class="note">{{ x.also }} <bdi dir="ltr">+2 0100 793 5000</bdi>.</p>
+        <p class="note">{{ x.also }} <bdi dir="ltr">{{ MAINTENANCE_PHONES.join(" · ") }}</bdi>.</p>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">2 / {{ pages }}</span></footer>
     </section>

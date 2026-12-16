@@ -2,6 +2,9 @@
 // never translated. Numbers keep Western digits in both.
 export type SolarLang = "en" | "ar";
 
+// the maintenance line, as printed on every offer
+export const MAINTENANCE_PHONES = ["+2 0100 798 3300", "+2 0100 797 2000"];
+
 const arYears = (n: number) => (n === 1 ? "سنة واحدة" : n === 2 ? "سنتان" : n >= 3 && n <= 10 ? `${n} سنوات` : `${n} سنة`);
 
 const en = {
