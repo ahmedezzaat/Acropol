@@ -118,7 +118,11 @@ export const CATALOG_EXTRA_SLOTS = { battery: "Battery", battery_bdu: "Battery c
 export const CATALOG_CATEGORIES = ["on_grid", "off_grid", "hybrid", "pumping", "heaters"] as const;
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 
-export const solarRef = (seq: number | null | undefined, revision = 0) => (seq ? `PV-${seq}${revision ? ` R${revision}` : ""}` : "PV-—");
+// stations are PV-1000, water heaters SWH-1001: one run of numbers for both
+export const solarRef = (seq: number | null | undefined, revision = 0, category = "on_grid") => {
+  const prefix = category === "water_heater" ? "SWH" : "PV";
+  return seq ? `${prefix}-${seq}${revision ? ` R${revision}` : ""}` : `${prefix}-—`;
+};
 export const solarValidUntil = (date: string, days: number) => {
   const d = new Date(`${date}T12:00:00`);
   d.setDate(d.getDate() + days);

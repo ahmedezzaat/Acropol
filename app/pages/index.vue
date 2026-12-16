@@ -32,6 +32,7 @@ const { data: unread } = await useAsyncData("home-unread-chats", async () => {
   const { count } = await supabase.from("whatsapp_conversations").select("id", { count: "exact", head: true }).eq("unread", true);
   return count ?? 0;
 });
+const canOffers = computed(() => hasAnyModulePermission("crm_offers"));
 const canSettings = computed(() => isAdmin.value || hasAnyModulePermission("settings"));
 </script>
 
@@ -46,6 +47,8 @@ const canSettings = computed(() => isAdmin.value || hasAnyModulePermission("sett
     </template>
 
     <template #body>
+      <!-- drawn in the browser only: the server does not know the permissions, and the two would not match -->
+      <ClientOnly>
       <div v-if="!loaded" class="flex justify-center py-16">
         <UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" />
       </div>
@@ -70,6 +73,14 @@ const canSettings = computed(() => isAdmin.value || hasAnyModulePermission("sett
         >
           <UIcon :name="module.icon" class="size-8 text-primary" />
           <span class="font-medium text-highlighted">{{ t(module.labelKey) }}</span>
+        </ULink>
+        <ULink
+          v-if="canOffers"
+          to="/crm/offers"
+          class="flex flex-col items-center gap-3 rounded-lg border border-default p-6 text-center transition hover:border-primary hover:bg-elevated"
+        >
+          <UIcon name="i-lucide-receipt-text" class="size-8 text-primary" />
+          <span class="font-medium text-highlighted">{{ t("offers.title") }}</span>
         </ULink>
         <ULink
           v-if="canInbox"
@@ -103,6 +114,10 @@ const canSettings = computed(() => isAdmin.value || hasAnyModulePermission("sett
           <span class="font-medium text-highlighted">{{ t("nav.settings") }}</span>
         </ULink>
       </div>
+        <template #fallback>
+          <div class="flex justify-center py-16"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
+        </template>
+      </ClientOnly>
     </template>
   </UDashboardPanel>
 </template>

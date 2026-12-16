@@ -9,10 +9,11 @@ const supabase = useSupabaseClient<any>();
 const { hasPermission, loaded, load } = usePermissions();
 if (!loaded.value) await load();
 const id = route.params.id as string;
+const { canMake } = useOfferTypes();
 
 const { data: offer, status, refresh } = await useAsyncData(`solar-offer-${id}`, async () => {
-  const { data } = await supabase.from("solar_quotations").select("id, seq, revision, deal_id, data, attachment_id, created_by, file:deal_attachments(storage_path, file_name)").eq("id", id).maybeSingle();
-  return data as { id: string; seq: number; revision: number; deal_id: string; data: SolarOfferData; attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null } | null;
+  const { data } = await supabase.from("solar_quotations").select("id, seq, revision, category, deal_id, data, attachment_id, created_by, file:deal_attachments(storage_path, file_name)").eq("id", id).maybeSingle();
+  return data as { id: string; seq: number; revision: number; category: string; deal_id: string; data: SolarOfferData | HeaterOfferData; attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null } | null;
 });
 // the cost of the day it was saved: the rules give it only to those who may see costs
 const { data: cost } = await useAsyncData(`solar-offer-cost-${id}`, async () => {
@@ -20,6 +21,8 @@ const { data: cost } = await useAsyncData(`solar-offer-cost-${id}`, async () => 
   const { data } = await supabase.from("solar_quotation_costs").select("data").eq("quotation_id", id).maybeSingle();
   return (data?.data ?? null) as SolarCost | null;
 });
+const heater = computed(() => (offer.value && isHeaterOffer(offer.value.data) ? offer.value.data : null));
+const station = computed(() => (offer.value && !heater.value ? (offer.value.data as SolarOfferData) : null));
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
 // the language it was saved in, or the other one just for looking and downloading
 const own = computed<SolarLang>(() => offer.value?.data.lang ?? "en");
@@ -29,7 +32,7 @@ const langItems = [{ label: "English", value: "en" }, { label: "العربية",
 function setLang(v: string) {
   picked.value = v as SolarLang;
 }
-const refNo = computed(() => (offer.value ? solarRef(offer.value.seq, offer.value.revision) : ""));
+const refNo = computed(() => (offer.value ? solarRef(offer.value.seq, offer.value.revision, offer.value.category) : ""));
 // the name the saved PDF gets
 useHead({ title: computed(() => (offer.value ? `${refNo.value} - ${offer.value.data.clientName}` : "")) });
 
@@ -78,8 +81,8 @@ async function download() {
       <USelect :model-value="lang" :items="langItems" value-key="value" class="w-32" :aria-label="t('offers.language')" @update:model-value="(v: string) => setLang(v)" />
       <UButton icon="i-lucide-download" :label="t('offers.download')" :loading="busy" :disabled="!offer" @click="download" />
       <UButton icon="i-lucide-printer" color="neutral" variant="outline" :label="t('offers.print')" :disabled="!offer" @click="doPrint" />
-      <UButton v-if="offer && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
-      <SaveOfferTemplate v-if="offer" :offer-id="offer.id" />
+      <UButton v-if="offer && canMake(offer.category)" :to="heater ? `/crm/offers/heater?from=${offer.id}` : `/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
+      <SaveOfferTemplate v-if="offer && station" :offer-id="offer.id" />
       <UButton v-if="offer" :to="`/crm/deals/${offer.deal_id}`" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t('offers.deal')" />
       <UButton to="/crm/offers" color="neutral" variant="ghost" :label="t('offers.title')" />
       <p v-if="cost" class="offer-hint">{{ t("offers.costLine", { cost: money(cost.cost), price: money(cost.excl), margin: money(cost.margin) }) }}</p>
@@ -87,8 +90,14 @@ async function download() {
     <p v-if="status === 'pending'" class="offer-empty">…</p>
     <p v-else-if="!offer" class="offer-empty">{{ t("offers.notFound") }}</p>
     <template v-else>
-      <div class="offer-sheet"><SolarOfferDocument :data="offer.data" :ref-no="refNo" :lang="lang" /></div>
-      <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true"><SolarOfferDocument :data="offer.data" :ref-no="refNo" :lang="lang" /></div>
+      <div class="offer-sheet">
+        <HeaterOfferDocument v-if="heater" :data="heater" :ref-no="refNo" :lang="lang" />
+        <SolarOfferDocument v-else-if="station" :data="station" :ref-no="refNo" :lang="lang" />
+      </div>
+      <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true">
+        <HeaterOfferDocument v-if="heater" :data="heater" :ref-no="refNo" :lang="lang" />
+        <SolarOfferDocument v-else-if="station" :data="station" :ref-no="refNo" :lang="lang" />
+      </div>
     </template>
   </div>
 </template>

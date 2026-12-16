@@ -4,12 +4,14 @@ definePageMeta({ layout: "dashboard", crmPermission: { module: "crm_offers" } })
 const { t } = useI18n();
 const supabase = useSupabaseClient<any>();
 const { hasPermission } = usePermissions();
+const { canMakeAny } = useOfferTypes();
 useHead({ title: computed(() => t("offers.title")) });
 
 interface Row {
   id: string;
   seq: number;
   revision: number;
+  category: string;
   deal_id: string;
   client_name: string;
   system_kwp: number;
@@ -20,7 +22,7 @@ interface Row {
 // row level security gives each person their own offers, a team leader the team's, "view all" everything
 const { data: rows, error, status } = await useAsyncData("solar-offers", () =>
   fetchAll<Row>((from, to) =>
-    supabase.from("solar_quotations").select("id, seq, revision, deal_id, client_name, system_kwp, total, offer_date, created_by").order("seq", { ascending: false }).order("revision", { ascending: false }).range(from, to),
+    supabase.from("solar_quotations").select("id, seq, revision, category, deal_id, client_name, system_kwp, total, offer_date, created_by").order("seq", { ascending: false }).order("revision", { ascending: false }).range(from, to),
   ),
 );
 const { data: people } = await useAsyncData("solar-offers-people", async () => (await supabase.from("profiles").select("id, full_name, email")).data ?? []);
@@ -33,7 +35,7 @@ const search = ref("");
 const shown = computed(() => {
   const q = search.value.trim().toLowerCase();
   if (!q) return rows.value ?? [];
-  return (rows.value ?? []).filter((r) => r.client_name.toLowerCase().includes(q) || solarRef(r.seq, r.revision).toLowerCase().includes(q));
+  return (rows.value ?? []).filter((r) => r.client_name.toLowerCase().includes(q) || solarRef(r.seq, r.revision, r.category).toLowerCase().includes(q));
 });
 </script>
 
@@ -46,8 +48,9 @@ const shown = computed(() => {
         </template>
         <template #right>
           <UButton v-if="hasPermission('crm_offers', 'view_cost')" to="/crm/offers/catalog" color="neutral" variant="outline" icon="i-lucide-boxes" :label="t('offers.catalog.title')" />
+          <UButton v-if="hasPermission('crm_offers', 'configure')" to="/crm/offers/heater-prices" color="neutral" variant="outline" icon="i-lucide-flame" :label="t('offers.heater.prices')" />
           <UButton v-if="hasPermission('crm_offers', 'configure')" to="/crm/offers/settings" color="neutral" variant="outline" icon="i-lucide-sliders-horizontal" :label="t('offers.settings')" />
-          <UButton v-if="hasPermission('crm_offers', 'create')" to="/crm/offers/new" icon="i-lucide-plus" :label="t('offers.new')" />
+          <UButton v-if="canMakeAny" to="/crm/offers/new" icon="i-lucide-plus" :label="t('offers.new')" />
         </template>
       </UDashboardNavbar>
     </template>
@@ -72,15 +75,18 @@ const shown = computed(() => {
           </thead>
           <tbody>
             <tr v-for="r in shown" :key="r.id" class="border-b border-default last:border-0">
-              <td class="p-3 font-semibold"><ULink :to="`/print/solar-offer/${r.id}`" class="text-primary"><bdi dir="ltr">{{ solarRef(r.seq, r.revision) }}</bdi></ULink></td>
+              <td class="p-3 font-semibold"><ULink :to="`/print/solar-offer/${r.id}`" class="text-primary"><bdi dir="ltr">{{ solarRef(r.seq, r.revision, r.category) }}</bdi></ULink></td>
               <td class="p-3">{{ r.client_name }}</td>
-              <td class="p-3"><bdi dir="ltr">On-Grid {{ r.system_kwp }} kWp</bdi></td>
+              <td class="p-3">
+                <span v-if="r.category === 'water_heater'">{{ t("offers.heater.summary", { litres: r.system_kwp }) }}</span>
+                <bdi v-else dir="ltr">On-Grid {{ r.system_kwp }} kWp</bdi>
+              </td>
               <td class="p-3"><bdi dir="ltr">{{ Number(r.total).toLocaleString("en-US") }}</bdi></td>
               <td class="p-3">{{ formatDMY(r.offer_date) }}</td>
               <td class="p-3">{{ personName(r.created_by) }}</td>
               <td class="p-3">
                 <div class="flex justify-end gap-2">
-                  <SaveOfferTemplate :offer-id="r.id" size="xs" icon-only />
+                  <SaveOfferTemplate v-if="r.category !== 'water_heater'" :offer-id="r.id" size="xs" icon-only />
                   <UButton :to="`/print/solar-offer/${r.id}`" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t('offers.open')" />
                   <UButton :to="`/crm/deals/${r.deal_id}`" size="xs" color="neutral" variant="ghost" icon="i-lucide-external-link" :aria-label="t('offers.deal')" />
                 </div>

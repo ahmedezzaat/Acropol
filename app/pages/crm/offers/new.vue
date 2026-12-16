@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A new offer (?deal=<id>), or a new revision of a saved one (?from=<id>): the form on one side, the printed pages on the other.
-definePageMeta({ layout: "dashboard", crmPermission: { module: "crm_offers", action: "create" } });
+definePageMeta({ layout: "dashboard", crmPermission: { module: "crm_offers", anyAction: ["create_on_grid", "create_water_heater"] } });
 
 const { t } = useI18n();
 const route = useRoute();
@@ -9,6 +9,7 @@ const supabase = useSupabaseClient<any>();
 const { hasPermission } = usePermissions();
 useHead({ title: computed(() => t("offers.new")) });
 
+const { canMake, typeItems } = useOfferTypes();
 const { data: settings } = await useSolarSettings();
 
 const fromId = typeof route.query.from === "string" ? route.query.from : null;
@@ -17,26 +18,10 @@ const { data: from } = await useAsyncData(`solar-from-${fromId}`, async () => {
   const { data } = await supabase.from("solar_quotations").select("id, seq, revision, deal_id, data").eq("id", fromId).maybeSingle();
   return data as { id: string; seq: number; revision: number; deal_id: string; data: SolarOfferData } | null;
 });
-
-interface DealRow {
-  id: string;
-  title: string;
-  assigned_to: string | null;
-  lead: { name: string; company_name: string | null; lead_type: string | null } | null;
-  customer: { name: string; company: string | null } | null;
-}
-const { data: deals } = await useAsyncData("solar-offer-deals", () =>
-  fetchAll<DealRow>((a, b) =>
-    supabase.from("deals").select("id, title, assigned_to, lead:leads(name, company_name, lead_type), customer:customers(name, company)").order("created_at", { ascending: false }).order("id").range(a, b) as never,
-  ),
-);
-const contactName = (d: DealRow | undefined) => {
-  if (!d) return "";
-  if (d.customer) return d.customer.company || d.customer.name;
-  if (d.lead) return d.lead.lead_type === "company" && d.lead.company_name ? d.lead.company_name : d.lead.name;
-  return d.title;
-};
-const dealItems = computed(() => (deals.value ?? []).map((d) => ({ label: `${contactName(d)} — ${d.title}`, value: d.id })));
+// a heater offer is revised on its own form
+if (from.value && isHeaterOffer(from.value.data)) await navigateTo(`/crm/offers/heater?from=${fromId}`, { replace: true });
+// otherwise this is the station form: someone who makes only heater offers goes to theirs
+if (!(from.value && isHeaterOffer(from.value.data)) && !canMake("on_grid")) await navigateTo(route.query.from ? "/403" : { path: "/crm/offers/heater", query: route.query }, { replace: true });
 
 const today = () => {
   const d = new Date();
@@ -44,6 +29,7 @@ const today = () => {
 };
 const old = from.value?.data;
 const dealId = ref<string | undefined>(from.value?.deal_id ?? (typeof route.query.deal === "string" ? route.query.deal : undefined));
+const { deals, dealItems, clientOf, agent } = await useOfferDeals(dealId);
 const form = reactive({
   clientName: old?.clientName ?? "",
   targetKwp: (old?.targetKwp ?? null) as number | null,
@@ -58,23 +44,14 @@ const form = reactive({
 watch(
   [dealId, deals],
   () => {
-    if (!old) form.clientName = contactName(deals.value?.find((d) => d.id === dealId.value));
+    if (!old) form.clientName = clientOf(dealId.value);
   },
   { immediate: true },
 );
 
-// the deal's salesperson goes on the offer; a deal nobody holds gets whoever is making it
-const me = useSupabaseUser();
-const agentId = computed(() => deals.value?.find((d) => d.id === dealId.value)?.assigned_to ?? me.value?.sub ?? null);
-const { data: agent } = await useAsyncData(
-  "solar-offer-agent",
-  async () => {
-    if (!agentId.value) return null;
-    const { data } = await supabase.from("profiles").select("full_name, phone, email").eq("id", agentId.value).maybeSingle();
-    return data ? { name: (data.full_name ?? "").trim(), phone: (data.phone ?? "").trim(), email: (data.email ?? "").trim() } : null;
-  },
-  { watch: [agentId] },
-);
+function toCategory(v: string) {
+  if (v === "water_heater") navigateTo({ path: "/crm/offers/heater", query: dealId.value ? { deal: dealId.value } : {} });
+}
 
 const boss = computed(() => hasPermission("crm_offers", "configure")); // may type another price or quantity
 const vatIncluded = ref(old?.vatIncluded ?? false);
@@ -392,7 +369,7 @@ async function save() {
               <USelect :model-value="lang" :items="langItems" value-key="value" class="w-full" @update:model-value="(v: string) => setLang(v as SolarLang)" />
             </UFormField>
             <UFormField :label="t('offers.category')">
-              <USelect model-value="on_grid" :items="[{ label: 'On-Grid Solar PV', value: 'on_grid' }]" value-key="value" class="w-full" />
+              <USelect model-value="on_grid" :items="typeItems" value-key="value" :disabled="!!from" class="w-full" @update:model-value="(v: string) => toCategory(v)" />
             </UFormField>
             <UFormField :label="t('offers.deal')" required>
               <USelectMenu v-model="dealId" :items="dealItems" value-key="value" :disabled="!!from" :placeholder="t('offers.pickDeal')" class="w-full" />

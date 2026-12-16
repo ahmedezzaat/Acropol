@@ -118,7 +118,11 @@ export const MODULES: ModuleDef[] = [
         labelKey: "resources.crm_offers.label",
         actions: [
           { key: "view", labelKey: "resources.crm_offers.actions.view" },
-          { key: "create", labelKey: "resources.crm_offers.actions.create" },
+          // making an offer, per type; saving is checked against the same name by the database
+          { key: "create_water_heater", labelKey: "resources.crm_offers.actions.create_water_heater" },
+          { key: "create_on_grid", labelKey: "resources.crm_offers.actions.create_on_grid" },
+          { key: "create_off_grid", labelKey: "resources.crm_offers.actions.create_off_grid" },
+          { key: "create_hybrid", labelKey: "resources.crm_offers.actions.create_hybrid" },
           { key: "view_all", labelKey: "resources.crm_offers.actions.view_all" },
           { key: "view_cost", labelKey: "resources.crm_offers.actions.view_cost" },
           { key: "configure", labelKey: "resources.crm_offers.actions.configure" },

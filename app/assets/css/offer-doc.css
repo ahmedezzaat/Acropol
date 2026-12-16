@@ -1,0 +1,140 @@
+/* The printed offers (solar stations and water heaters) share these. */
+/* Plain colours and sizes on purpose: the page is drawn into the PDF exactly as written here. */
+.sq {
+  width: 210mm;
+  color: #1b2838;
+  font-family: "Thmanyah Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  text-align: start;
+  & * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  & .sq-page { width: 210mm; height: 297mm; background: #fff; position: relative; overflow: hidden; margin-bottom: 6mm; }
+  & .top { display: flex; justify-content: space-between; align-items: center; padding: 10mm 16mm 0; }
+  & .top img { height: 17mm; width: auto; }
+  & .ref { text-align: end; line-height: 1.4; }
+  & .ref b { display: block; color: #0b2e57; font-size: 10.5pt; }
+  & .ref span { color: #6b7a8f; font-size: 9pt; }
+  & .title { display: flex; align-items: baseline; gap: 4mm; margin: 8mm 16mm 6mm; padding-bottom: 3mm; border-bottom: 0.6mm solid #0b2e57; }
+  & .title i { font-style: normal; font-weight: 700; color: #f5a623; font-size: 13pt; }
+  & h2 { color: #0b2e57; font-size: 20pt; font-weight: 700; }
+  & h3 { color: #0b2e57; font-size: 11.5pt; font-weight: 700; margin: 7mm 0 3mm; display: flex; align-items: center; gap: 2.5mm; }
+  & h3 em { width: 5mm; height: 1mm; background: #f5a623; border-radius: 1mm; }
+  & .content { padding: 0 16mm; }
+  & footer { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; gap: 7mm; border-top: 0.25mm solid #d8e0ea; padding-top: 3mm; font-size: 8.5pt; color: #6b7a8f; }
+  & footer .pg { margin-inline-start: auto; color: #0b2e57; font-weight: 700; }
+  & .lead { font-size: 11.5pt; color: #43536a; }
+  & table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  & th { text-align: start; font-size: 8pt; text-transform: uppercase; color: #6b7a8f; font-weight: 700; padding: 2.2mm 2.5mm; border-bottom: 0.4mm solid #0b2e57; }
+  & td { padding: 2.2mm 2.5mm; border-bottom: 0.25mm solid #e4eaf2; vertical-align: middle; }
+  & tbody tr:nth-child(even) td { background: #f6f9fc; }
+  & .kv td:first-child { color: #6b7a8f; width: 45%; }
+  & .kv td:last-child { font-weight: 700; color: #0b2e57; }
+  & .boq td { padding: 3mm 2.2mm; font-size: 9pt; }
+  & .boq td:first-child { font-weight: 700; color: #0b2e57; }
+  & .boq td:nth-child(4) { font-weight: 700; white-space: nowrap; }
+  & .boq td:last-child { font-size: 8.5pt; }
+  & .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 7mm; }
+  & .kpis div { background: #0b2e57; color: #fff; border-radius: 3mm; padding: 5mm 4mm; border-bottom: 1.6mm solid #f5a623; }
+  & .kpis b { display: block; font-size: 25pt; line-height: 1.2; }
+  & .kpis span { font-size: 8.5pt; color: #bbd6ef; }
+  & .flow { display: flex; align-items: stretch; }
+  & .node { flex: 1; border: 0.35mm solid #c9d6e6; border-radius: 2.5mm; padding: 3mm 1.5mm; text-align: center; background: #f6f9fc; }
+  & .node b { display: block; font-size: 9pt; color: #0b2e57; }
+  & .node span { font-size: 7.5pt; color: #6b7a8f; display: block; line-height: 1.35; }
+  & .node.sun { background: #fff5e2; border-color: #f5a623; }
+  & .node.grid { background: #e7f5fd; border-color: #1e9bd7; display: block; }
+  & .arrow { width: 4mm; align-self: center; height: 0.8mm; background: #1e9bd7; }
+  & .scope td:last-child { white-space: nowrap; text-align: center; }
+  & .yes { color: #1b8a5a; font-weight: 700; }
+  & .no { color: #c0392b; font-weight: 700; }
+  & ul.two { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 8mm; list-style: none; }
+  & ul.two li { padding-inline-start: 4mm; position: relative; }
+  & ul.two li::before { content: ""; position: absolute; inset-inline-start: 0; top: 2.2mm; width: 1.6mm; height: 1.6mm; border-radius: 50%; background: #1e9bd7; }
+  & .war { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+  & .war div { border: 0.3mm solid #d8e0ea; border-radius: 3mm; padding: 4mm; }
+  & .war b { display: block; font-size: 21pt; color: #1e9bd7; line-height: 1.2; }
+  & .war b small { font-size: 8.5pt; margin-inline-start: 1mm; color: #6b7a8f; font-weight: 700; }
+  & .war span { font-size: 8.5pt; color: #43536a; line-height: 1.4; display: block; margin-top: 1.5mm; }
+  & .fin td { padding: 1.05mm 2.5mm; font-size: 9pt; }
+  & .boq.dense td { padding: 2.1mm 2.2mm; }
+  & .fin td:first-child { color: #8796aa; width: 8mm; }
+  & .fin td:last-child { text-align: end; white-space: nowrap; }
+  & .total { display: flex; justify-content: space-between; align-items: center; background: #0b2e57; color: #fff; border-radius: 3mm; padding: 5mm 7mm; margin-top: 5mm; border-inline-start: 2.5mm solid #f5a623; }
+  & .total span { display: block; font-size: 13pt; font-weight: 700; }
+  & .total div small { color: #bbd6ef; font-size: 9pt; }
+  & .total b { font-size: 28pt; }
+  & .total b small { font-size: 11pt; margin-inline-start: 2mm; color: #ffc24d; }
+  & .pay { display: flex; gap: 1.5mm; }
+  & .pay div { border-radius: 2.5mm; padding: 3.5mm 4mm; line-height: 1.4; }
+  & .pay .a { flex: 6; background: #e7f5fd; }
+  & .pay .b { flex: 4; background: #fff5e2; }
+  & .pay b { font-size: 16pt; color: #0b2e57; margin-inline-end: 2mm; }
+  & .pay span { color: #43536a; }
+  & .pay strong { display: block; color: #0b2e57; }
+  & figure.shot { position: relative; }
+  & figure.shot img { display: block; width: 100%; height: auto; border-radius: 2.5mm; }
+  & figure.shot figcaption { font-size: 8.5pt; color: #43536a; padding-top: 1mm; }
+  & figure.shot figcaption b { color: #0b2e57; }
+  & .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
+  & img.logos { display: block; width: 100%; height: auto; border-radius: 3mm; }
+  & .kpis.three { grid-template-columns: repeat(3, 1fr); margin-top: 5mm; }
+  & .kpis b small { font-size: 13pt; margin-inline-start: 1mm; }
+  & .chart { position: relative; display: flex; align-items: flex-end; gap: 1mm; height: 62mm; border-bottom: 0.3mm solid #0b2e57; }
+  & .chart i { flex: 1; background: #f5a623; border-radius: 0.8mm 0.8mm 0 0; }
+  & .chart i.paid { background: #1b8a5a; }
+  & .chart .cost { position: absolute; left: 0; right: 0; border-top: 0.4mm dashed #c0392b; }
+  & .chart .cost span { position: absolute; inset-inline-start: 0; bottom: 0.8mm; font-size: 8pt; color: #c0392b; font-weight: 700; }
+  & .axis { display: flex; gap: 1mm; margin-bottom: 4mm; }
+  & .axis span { flex: 1; text-align: center; font-size: 6.5pt; color: #8796aa; }
+  & .years td { padding: 1.3mm 2.5mm; font-size: 9pt; }
+  & .lands { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; }
+  & .lands div { display: flex; align-items: center; gap: 2mm; border: 0.3mm solid #d8e0ea; border-radius: 2mm; padding: 2mm; font-size: 8.5pt; font-weight: 700; color: #0b2e57; line-height: 1.25; }
+  & .lands img, & .lands i { width: 7.5mm; height: 4.5mm; flex: none; }
+  & .lands i.eg { background: linear-gradient(180deg, #ce1126 0 33.3%, #fff 33.3% 66.6%, #000 66.6% 100%); border: 0.2mm solid #d8e0ea; }
+  & .bye { text-align: center; }
+  & .bye .mark { width: 62mm; margin: 46mm auto 0; }
+  & .bye .mark img { display: block; width: 100%; height: auto; }
+  & .bye h2 { font-size: 54pt; line-height: 1.2; margin-top: 18mm; }
+  & .bye .lead { font-size: 13pt; }
+  & .bye .motto { color: #f5a623; font-size: 15pt; font-weight: 700; margin-top: 6mm; }
+  & .bye .reach { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin: 22mm 28mm 0; text-align: start; }
+  & .bye .reach div { border-top: 1mm solid #f5a623; padding-top: 3mm; }
+  & .bye .reach span { display: block; font-size: 8pt; text-transform: uppercase; color: #8796aa; }
+  & .bye .reach b { display: block; font-size: 12.5pt; color: #0b2e57; }
+  & .bye .place { position: absolute; left: 16mm; right: 16mm; bottom: 10mm; font-size: 9pt; color: #6b7a8f; }
+  & .agent { display: flex; flex-wrap: wrap; gap: 3mm 9mm; background: #f6f9fc; border-inline-start: 1.6mm solid #f5a623; border-radius: 2.5mm; padding: 3.5mm 5mm; text-align: start; }
+  & .agent span { display: block; font-size: 7.5pt; text-transform: uppercase; color: #8796aa; }
+  & .agent b { display: block; font-size: 10.5pt; color: #0b2e57; }
+  & .agent.onCover { position: absolute; left: 16mm; right: 16mm; top: 260mm; }
+  & p.help { font-size: 9.5pt; color: #43536a; margin-bottom: 2.5mm; }
+  & .note { margin-top: 4mm; font-size: 9pt; color: #6b7a8f; }
+  & .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 6mm; }
+  & .box { border-radius: 3mm; padding: 5mm; background: #f6f9fc; border-top: 1.4mm solid; }
+  & .box.ok { border-color: #1b8a5a; }
+  & .box.out { border-color: #c0392b; }
+  & .box h4 { color: #0b2e57; margin-bottom: 2mm; font-weight: 700; }
+  & .box ol { font-size: 9.5pt; list-style: none; }
+  & .box li { display: flex; gap: 1.5mm; margin-bottom: 1mm; }
+  & .box li i { font-style: normal; min-width: 3.5mm; }
+  & .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  & .sign div { border: 0.3mm solid #d8e0ea; border-radius: 3mm; padding: 5mm; }
+  & .sign b { color: #0b2e57; }
+  & .sign p { border-bottom: 0.25mm dashed #a9b6c8; font-size: 8.5pt; color: #8796aa; padding-top: 7mm; }
+  & .thanks { margin-top: 8mm; text-align: center; }
+  & .thanks b { display: block; color: #0b2e57; font-size: 15pt; }
+  & .thanks span { font-size: 8.5pt; color: #6b7a8f; }
+  & .cover .brand { display: flex; justify-content: space-between; align-items: center; padding: 13mm 16mm 0; }
+  & .cover .brand img { height: 33mm; width: auto; }
+  & .hero { position: absolute; left: 0; right: 0; top: 56mm; height: 178mm; background: linear-gradient(165deg, #0b2e57 0%, #0e4478 55%, #1e7fc0 100%); }
+  & .hero svg { position: absolute; left: 0; top: 0; width: 210mm; height: 178mm; }
+  & .hero .head { position: absolute; inset-inline-start: 16mm; top: 14mm; color: #fff; }
+  & .head p { font-size: 15pt; font-weight: 700; color: #cbe6fa; }
+  & .head h1 { color: #fff; font-size: 80pt; line-height: 1.15; font-weight: 700; }
+  & .head h1 small { font-size: 24pt; color: #ffc24d; margin-inline-start: 3mm; }
+  & .head .sub { font-size: 10.5pt; font-weight: 400; }
+  & .for { position: absolute; left: 16mm; right: 16mm; top: 241mm; display: grid; grid-template-columns: 1.2fr 1.4fr 0.8fr; gap: 6mm; }
+  & .for div { border-top: 1mm solid #f5a623; padding-top: 3mm; }
+  & .for span { display: block; font-size: 8pt; text-transform: uppercase; color: #8796aa; }
+  & .for b { display: block; font-size: 11.5pt; color: #0b2e57; text-align: start; }
+  & .contact { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; font-size: 8.5pt; color: #6b7a8f; text-align: center; }
+}

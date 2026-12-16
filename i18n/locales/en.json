@@ -222,7 +222,40 @@
       "add": "Add item",
       "reset": "Back to the default text"
     },
-    "language": "Offer language"
+    "language": "Offer language",
+    "heater": {
+      "name": "Solar water heater",
+      "summary": "Solar water heater {litres} L",
+      "new": "Water heater offer",
+      "prices": "Heater prices",
+      "sizes": "Sizes and prices",
+      "litres": "Size (L)",
+      "price": "Price (EGP)",
+      "collectors": "Collectors",
+      "area": "Collector area (m²)",
+      "size": "{litres} L",
+      "qty": "Qty",
+      "heaters": "Heaters",
+      "pickHeater": "Choose a size and a quantity",
+      "noPrices": "No heater prices yet. Add them under “Heater prices”.",
+      "addSize": "Add size",
+      "total": "Total",
+      "payments": "Payment terms",
+      "addPayment": "Add payment",
+      "pct": "Share",
+      "payLabel": "When it is paid",
+      "payTotal": "The payments add up to {n}%, not 100%",
+      "delivery": "Delivery",
+      "priceChanged": "Prices are from the current list; the previous offer totalled {old} EGP.",
+      "vat": "Prices include VAT",
+      "defaults": "Offer defaults",
+      "downPct": "Down payment %",
+      "warCollector": "Collector warranty (years)",
+      "warTank": "Tank warranty (years)",
+      "warParts": "Other parts warranty (years)",
+      "maintenance": "Free maintenance (months)",
+      "badSizes": "Each size must be different, with a price and collector count above zero"
+    }
   },
   "pages": {
     "index": {
@@ -407,7 +440,11 @@
         "create": "Create",
         "view_all": "See all offers",
         "configure": "Configuration and prices",
-        "view_cost": "See costs and supplier prices"
+        "view_cost": "See costs and supplier prices",
+        "create_water_heater": "Create: water heaters",
+        "create_on_grid": "Create: PV On-Grid",
+        "create_off_grid": "Create: PV Off-Grid",
+        "create_hybrid": "Create: PV Hybrid"
       }
     },
     "crm_quotes": {
