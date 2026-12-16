@@ -91,8 +91,7 @@ const rigs = [
           <div><b>17,000+</b><span>{{ x.collectors }}</span></div>
         </div>
         <h3><em />{{ h.photos }}</h3>
-        <figure class="shot"><img src="/offer/heater/rooftops.jpg" alt="" /></figure>
-        <figure class="shot"><img src="/offer/heater/villa.jpg" alt="" /></figure>
+        <figure class="shot"><img src="/offer/heater/dimas.jpg" alt="Dimas solar water heater" /></figure>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">2 / {{ pages }}</span></footer>
     </section>
@@ -125,6 +124,10 @@ const rigs = [
           <thead><tr><th>{{ h.item }}</th><th>{{ h.detail }}</th></tr></thead>
           <tbody><tr v-for="r in h.parts" :key="r[0]"><td>{{ r[0] }}</td><td>{{ r[1] }}</td></tr></tbody>
         </table>
+        <h3><em />{{ h.certified }}</h3>
+        <div class="certs">
+          <div v-for="c in h.certs" :key="c.logo"><img :src="`/offer/heater/certs/${c.logo}.png`" :alt="c.name" /><b dir="ltr">{{ c.name }}</b><span>{{ c.note }}</span></div>
+        </div>
       </div>
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">4 / {{ pages }}</span></footer>
     </section>
@@ -243,5 +246,10 @@ const rigs = [
   & .fin.heat td:nth-child(2) span { display: block; font-size: 8.5pt; color: #6b7a8f; }
   & .box.wide { margin-top: 2mm; }
   & .kv.less { margin-top: 4mm; }
+  & .certs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; }
+  & .certs > div { border: 0.3mm solid #dbe3ee; border-radius: 2.5mm; padding: 2.5mm 1mm; text-align: center; }
+  & .certs img { display: block; width: 17mm; height: 17mm; object-fit: contain; margin: 0 auto 1mm; }
+  & .certs b { display: block; font-size: 9pt; font-weight: 800; color: #0b2e57; white-space: nowrap; }
+  & .certs span { display: block; margin-top: 0.5mm; font-size: 7.5pt; color: #6b7a8f; }
 }
 </style>

@@ -72,6 +72,9 @@ export const heaterDefaults = (lang: SolarLang, downPct: number, vatIncluded: bo
 });
 
 type Spec = { title: string; points: string[] };
+// the maker of the heaters, and the certificates it declares (dimas-solar.gr)
+// their logos are in public/offer/heater/certs
+const certs = [["iso9001", "ISO 9001"], ["keymark", "Solar Keymark"], ["srcc", "SRCC"], ["saso", "SASO"], ["dcl", "DCL"]] as const;
 
 const en = {
   system: "Solar Water Heating System",
@@ -127,7 +130,9 @@ const en = {
   heaterName: (litres: number) => `Solar water heater ${litres} L`,
   heaterDesc: (collectors: number, area: number) =>
     `${collectors} × flat-plate collector (${area} m²), double-jacket glass-enamelled storage tank, installation materials and accessories: flat roof mounting and fixing kit, solar fluid, connection kit, safety, pressure relief and non-return valves, gauges, air vents.`,
-  greek: "All offered items are made in Greece.",
+  greek: "All offered items are made in Greece by Dimas.",
+  certified: "Dimas, Greece · certified quality",
+  certs: certs.map(([logo, name], i) => ({ logo, name, note: ["Quality management", "European solar mark", "United States", "Saudi Arabia", "Dubai"][i]! })),
   total: "Total price", subtotal: "Price before discount", discount: "Discount", afterDiscount: "Total price after discount", withVat: "Including VAT", withoutVat: "Excluding VAT", egp: "EGP",
   payment: "Payment terms", delivery: "Delivery",
   validity: (days: number, from: string, until: string) => `This offer is valid for ${days} days from ${from} (until ${until}).`,
@@ -191,7 +196,9 @@ const ar: typeof en = {
   heaterName: (litres) => `سخان شمسي ${litres} لتر`,
   heaterDesc: (collectors, area) =>
     `${collectors === 1 ? "مجمع شمسي مسطح" : `${collectors} مجمعات شمسية مسطحة`} (${area} م²)، خزان حراري مزدوج مبطن بالإينامل، ومهمات وإكسسوارات التركيب: شاسيه وأدوات التثبيت، سائل شمسي، وصلات، صمامات أمان وتنفيس وعدم رجوع، عدادات، ومخارج هواء.`,
-  greek: "جميع المكونات المقدمة صناعة يونانية.",
+  greek: "جميع المكونات المقدمة صناعة يونانية من Dimas.",
+  certified: "شهادات جودة Dimas اليونانية",
+  certs: certs.map(([logo, name], i) => ({ logo, name, note: ["إدارة الجودة", "العلامة الأوروبية", "أمريكا", "السعودية", "دبي"][i]! })),
   total: "السعر الإجمالي", subtotal: "السعر قبل الخصم", discount: "الخصم", afterDiscount: "السعر بعد الخصم", withVat: "شامل ضريبة القيمة المضافة", withoutVat: "غير شامل ضريبة القيمة المضافة", egp: "جنيه",
   payment: "شروط الدفع", delivery: "التوريد",
   validity: (days, from, until) => `هذا العرض ساري لمدة ${days} أيام من ${from} (حتى ${until}).`,
