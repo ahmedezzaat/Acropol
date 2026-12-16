@@ -70,6 +70,7 @@ async function download() {
       <UButton icon="i-lucide-download" :label="t('offers.download')" :loading="busy" :disabled="!offer" @click="download" />
       <UButton icon="i-lucide-printer" color="neutral" variant="outline" :label="t('offers.print')" :disabled="!offer" @click="doPrint" />
       <UButton v-if="offer && hasPermission('crm_offers', 'create')" :to="`/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
+      <SaveOfferTemplate v-if="offer" :offer-id="offer.id" />
       <UButton v-if="offer" :to="`/crm/deals/${offer.deal_id}`" color="neutral" variant="outline" icon="i-lucide-external-link" :label="t('offers.deal')" />
       <UButton to="/crm/offers" color="neutral" variant="ghost" :label="t('offers.title')" />
       <p v-if="cost" class="offer-hint">{{ t("offers.costLine", { cost: money(cost.cost), price: money(cost.excl), margin: money(cost.margin) }) }}</p>

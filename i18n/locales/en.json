@@ -89,7 +89,7 @@
     "catalog": {
       "title": "Catalog & prices",
       "components": "Components",
-      "prices": "Supplier prices",
+      "prices": "Suppliers & prices",
       "suppliers": "Suppliers",
       "category": "Category",
       "categories": "Used in",
@@ -124,8 +124,7 @@
       "isDefault": "Default choice",
       "active": "Active",
       "inactive": "Off",
-      "primary": "Primary",
-      "makePrimary": "Make primary",
+      "primary": "Used in offers",
       "noPrimary": "No price",
       "price": "Supplier price",
       "includesVat": "Includes VAT",
@@ -144,7 +143,18 @@
       "empty": "No components",
       "allCategories": "All categories",
       "bySize": "By station size",
-      "markupHint": "Leave empty to take the station's margin"
+      "markupHint": "Leave empty to take the station's margin",
+      "editSupplier": "Edit supplier",
+      "deleteSupplier": "Delete supplier",
+      "deleteSupplierConfirm": "Deleting “{name}” removes its {n} prices and their history. Products using its price move to the cheapest remaining one.",
+      "notes": "Notes",
+      "listPrice": "List price",
+      "discount": "Discount %",
+      "netPrice": "Net",
+      "bulkDiscount": "Discount for everything listed ({n})",
+      "bulkRaise": "Raise or lower list prices %",
+      "apply": "Apply",
+      "bestRule": "For each product, offers use the supplier giving the biggest discount; with equal discounts, the cheaper one."
     },
     "margins": "Margin by station size",
     "marginsHint": "Applies to every component of the station. A component with its own margin in the catalog (like installation) keeps it. Sizes above the last row take its margin.",
@@ -176,7 +186,32 @@
       "price": "Price per kWh (EGP)"
     },
     "agentNoPhone": "{name} has no phone number on the system, so none will show on the offer.",
-    "marginHelp": "Default for this station size: {pct}%. Clear the box to go back to it."
+    "marginHelp": "Default for this station size: {pct}%. Clear the box to go back to it.",
+    "editLine": "Edit line",
+    "otherSize": "other size",
+    "pickProduct": "Pick a product",
+    "catalogPrice": "Catalog price",
+    "resetLine": "Back to the catalog",
+    "lineField": {
+      "brand": "Brand",
+      "model": "Model",
+      "spec": "Specification",
+      "origin": "Origin",
+      "warranty": "Warranty",
+      "watts": "Module power (W)",
+      "kw": "Inverter power (kW)",
+      "price": "Unit cost incl. VAT"
+    },
+    "template": {
+      "save": "Save as template",
+      "name": "Template name",
+      "replaceHint": "A template with the same name is replaced.",
+      "saved": "Template saved",
+      "startFrom": "Start from a template",
+      "choose": "Pick a template",
+      "delete": "Delete template",
+      "deleteConfirm": "Delete the template “{name}”?"
+    }
   },
   "pages": {
     "index": {

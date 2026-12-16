@@ -80,6 +80,7 @@ const shown = computed(() => {
               <td class="p-3">{{ personName(r.created_by) }}</td>
               <td class="p-3">
                 <div class="flex justify-end gap-2">
+                  <SaveOfferTemplate :offer-id="r.id" size="xs" icon-only />
                   <UButton :to="`/print/solar-offer/${r.id}`" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t('offers.open')" />
                   <UButton :to="`/crm/deals/${r.deal_id}`" size="xs" color="neutral" variant="ghost" icon="i-lucide-external-link" :aria-label="t('offers.deal')" />
                 </div>

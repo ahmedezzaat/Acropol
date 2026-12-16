@@ -78,7 +78,7 @@ export interface SolarOfferData {
 
 // what solar_compute() answers; "cost" only for those who may see costs
 export interface SolarComputed {
-  lines: { key: string; component: string; componentId: string | null; qty: number; unit: string; spec: string; options: { id: string; label: string }[] }[];
+  lines: { key: string; component: string; componentId: string | null; qty: number; unit: string; spec: string; options: { id: string; label: string; fits?: boolean }[]; brand?: string; model?: string; origin?: string; warranty?: string; watts?: number | null; kw?: number | null }[];
   boq: SolarBoqRow[];
   picks: Record<string, string>;
   missing: string[];
@@ -178,4 +178,17 @@ export function solarSavingsYears(s: SolarSavings, kwp: number, systemPrice: num
     years.push({ year, price, kwh, saving, cumulative });
   }
   return { years, payback, total: cumulative };
+}
+
+// a starting point for new offers: what was chosen, not what it cost that day
+export interface SolarOfferTemplate {
+  targetKwp: number;
+  mounting: SolarMounting;
+  validityDays: number;
+  downPaymentPct: number;
+  vatIncluded: boolean;
+  picks: Record<string, string>;
+  qty: Record<string, number>;
+  margin: number | null;
+  edits: Record<string, Record<string, string | number>>;
 }

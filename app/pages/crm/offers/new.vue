@@ -85,14 +85,64 @@ const kwp = computed(() => Number(form.targetKwp) || 0);
 
 // the profit margin of this offer; empty means the station size's default. A revision keeps the one typed before.
 const margin = ref<number | null>(null);
+// what was typed over a line's product, for this offer only (price: per unit, VAT included)
+type LineField = "brand" | "model" | "spec" | "origin" | "warranty" | "watts" | "kw" | "price";
+const edits = reactive<Record<string, Partial<Record<LineField, string | number>>>>({});
+const editing = ref("");
 if (fromId && hasPermission("crm_offers", "view_cost")) {
   const { data: kept } = await useAsyncData(`solar-margin-${fromId}`, async () => {
     const { data } = await supabase.from("solar_quotation_costs").select("data").eq("quotation_id", fromId).maybeSingle();
-    return (data?.data?.typedMargin ? Number(data.data.margin_pct) : null) as number | null;
+    return {
+      margin: (data?.data?.typedMargin ? Number(data.data.margin_pct) : null) as number | null,
+      edits: (data?.data?.edits ?? {}) as typeof edits,
+    };
   });
-  margin.value = kept.value ?? null;
+  margin.value = kept.value?.margin ?? null;
+  Object.assign(edits, kept.value?.edits ?? {});
 }
-const typedQty = () => (margin.value === null ? { ...qty } : { ...qty, _margin: margin.value });
+const typedQty = () =>
+  ({
+    ...qty,
+    ...(margin.value === null ? {} : { _margin: margin.value }),
+    ...(Object.keys(edits).length ? { _edit: JSON.parse(JSON.stringify(edits)) } : {}),
+  }) as Record<string, number>;
+
+// ---- starting from a template ----
+const canUseTemplates = computed(() => !fromId && boss.value && hasPermission("crm_offers", "view_cost"));
+const { data: templates, refresh: reloadTemplates } = await useAsyncData("solar-templates", async () => {
+  if (!canUseTemplates.value) return [];
+  const { data } = await supabase.from("solar_offer_templates").select("id, name, data").order("name");
+  return (data ?? []) as { id: string; name: string; data: SolarOfferTemplate }[];
+});
+const templateId = ref<string | undefined>();
+const templateItems = computed(() => (templates.value ?? []).map((x) => ({ label: x.name, value: x.id })));
+async function applyTemplate(id: string) {
+  const d = templates.value?.find((x) => x.id === id)?.data;
+  if (!d) return;
+  templateId.value = id;
+  Object.assign(form, { targetKwp: d.targetKwp, mounting: d.mounting, validityDays: d.validityDays, downPaymentPct: d.downPaymentPct });
+  vatIncluded.value = d.vatIncluded;
+  // a new size clears what was chosen by hand: let that happen before putting the template's choices
+  await nextTick();
+  for (const [into, values] of [[picks, d.picks], [qty, d.qty], [edits, d.edits]] as [Record<string, unknown>, object][]) {
+    for (const k of Object.keys(into)) delete into[k];
+    Object.assign(into, JSON.parse(JSON.stringify(values ?? {})));
+  }
+  margin.value = d.margin;
+  typedPrice.value = null;
+  recalculate();
+}
+async function deleteTemplate() {
+  const current = templates.value?.find((x) => x.id === templateId.value);
+  if (!current || !window.confirm(t("offers.template.deleteConfirm", { name: current.name }))) return;
+  const { error } = await supabase.from("solar_offer_templates").delete().eq("id", current.id);
+  if (error) {
+    toast.add({ title: t("offers.saveFailed"), description: error.message, color: "error" });
+    return;
+  }
+  templateId.value = undefined;
+  await reloadTemplates();
+}
 
 // the database picks the components, the quantities and the price
 const computed_ = ref<SolarComputed | null>(null);
@@ -123,6 +173,11 @@ watch(kwp, () => {
   for (const k of Object.keys(qty)) delete qty[k];
   typedPrice.value = null;
   margin.value = null;
+  if (boss.value) {
+    // a product picked by hand may not suit the new size
+    for (const k of Object.keys(picks)) delete picks[k];
+    for (const k of Object.keys(edits)) delete edits[k];
+  }
   recalculate();
 });
 watch(vatIncluded, () => (typedPrice.value = null));
@@ -134,12 +189,33 @@ function setSize(q: number) {
 }
 function pick(key: string, id: string) {
   picks[key] = id;
+  delete edits[key];
   recalculate();
 }
 function setQty(key: string, v: string | number) {
   if (v === "") delete qty[key];
   else qty[key] = Number(v);
   recalculate();
+}
+const textFields: LineField[] = ["brand", "spec", "origin", "warranty"];
+const lineFields = (key: string): LineField[] => [...textFields, ...(key === "inverter" ? (["model", "kw"] as LineField[]) : []), ...(key === "panels" ? (["watts"] as LineField[]) : []), "price"];
+const numeric = (f: LineField) => f === "watts" || f === "kw" || f === "price";
+function setEdit(key: string, field: LineField, value: string) {
+  const line = { ...edits[key] };
+  if (value.trim() === "") delete line[field];
+  else line[field] = numeric(field) ? Math.max(0, Number(value)) : value.trim();
+  if (Object.keys(line).length) edits[key] = line;
+  else delete edits[key];
+  typedPrice.value = null;
+  recalculate();
+}
+function resetLine(key: string) {
+  delete edits[key];
+  typedPrice.value = null;
+  recalculate();
+}
+function toggleEdit(key: string) {
+  editing.value = editing.value === key ? "" : key;
 }
 function setMargin(v: string | number) {
   margin.value = v === "" ? null : Math.max(0, Number(v));
@@ -277,6 +353,12 @@ async function save() {
       <div v-else class="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div class="space-y-4">
           <section class="kords-card space-y-3 p-4">
+            <UFormField v-if="canUseTemplates && templateItems.length" :label="t('offers.template.startFrom')">
+              <div class="flex gap-2">
+                <USelectMenu :model-value="templateId" :items="templateItems" value-key="value" :placeholder="t('offers.template.choose')" class="w-full" @update:model-value="(v: string) => applyTemplate(v)" />
+                <UButton v-if="templateId" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('offers.template.delete')" @click="deleteTemplate" />
+              </div>
+            </UFormField>
             <UFormField :label="t('offers.category')">
               <USelect model-value="on_grid" :items="[{ label: 'On-Grid Solar PV', value: 'on_grid' }]" value-key="value" class="w-full" />
             </UFormField>
@@ -344,8 +426,17 @@ async function save() {
                 <UInput v-if="boss" :model-value="(qty[l.key] ?? l.qty) as never" type="number" min="0" size="sm" class="w-24" @change="(e: Event) => setQty(l.key, (e.target as HTMLInputElement).value)" />
                 <span v-else class="w-16 text-end font-medium">{{ l.qty }}</span>
                 <span class="w-10 text-xs text-muted">{{ l.unit }}</span>
+                <UButton v-if="boss && l.componentId" size="xs" :color="edits[l.key] ? 'warning' : 'neutral'" variant="ghost" icon="i-lucide-pencil" :aria-label="t('offers.editLine')" @click="toggleEdit(l.key)" />
               </div>
-              <USelect v-if="l.options.length > 1" :model-value="l.componentId ?? undefined" :items="l.options.map((o) => ({ label: o.label, value: o.id }))" value-key="value" size="sm" class="w-full" @update:model-value="(v: string) => pick(l.key, v)" />
+              <USelect v-if="l.options.length > 1 || (l.options.length && !l.componentId)" :model-value="l.componentId ?? undefined" :items="l.options.map((o) => ({ label: o.fits === false ? `${o.label} (${t('offers.otherSize')})` : o.label, value: o.id }))" value-key="value" :placeholder="t('offers.pickProduct')" size="sm" class="w-full" @update:model-value="(v: string) => pick(l.key, v)" />
+              <div v-if="editing === l.key && l.componentId" class="grid grid-cols-2 gap-2 rounded-lg border border-default p-2" dir="rtl">
+                <UFormField v-for="f in lineFields(l.key)" :key="f" :label="t(`offers.lineField.${f}`)">
+                  <UInput :model-value="(edits[l.key]?.[f] ?? (f === 'price' ? '' : (l[f as keyof typeof l] ?? ''))) as never" :type="numeric(f) ? 'number' : 'text'" :placeholder="f === 'price' ? t('offers.catalogPrice') : ''" size="sm" class="w-full" :dir="numeric(f) ? 'ltr' : 'auto'" @change="(e: Event) => setEdit(l.key, f, (e.target as HTMLInputElement).value)" />
+                </UFormField>
+                <div class="col-span-2">
+                  <UButton v-if="edits[l.key]" size="xs" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="t('offers.resetLine')" @click="resetLine(l.key)" />
+                </div>
+              </div>
             </div>
           </section>
 

@@ -36,6 +36,8 @@ interface Price {
   component_id: string;
   supplier_id: string;
   price: number;
+  list_price: number | null;
+  discount_pct: number;
   includes_vat: boolean;
   is_primary: boolean;
   updated_at: string;
@@ -44,14 +46,15 @@ interface Supplier {
   id: string;
   name: string;
   phone: string | null;
+  notes: string | null;
 }
 
 const { data: settings } = await useSolarSettings();
 const { data: catalog, refresh, error } = await useAsyncData("solar-catalog", async () => {
   const [components, prices, suppliers] = await Promise.all([
     fetchAll<Component>((a, b) => supabase.from("pricing_components").select("*").order("slot").order("kw").order("created_at").order("id").range(a, b)),
-    fetchAll<Price>((a, b) => supabase.from("component_prices").select("id, component_id, supplier_id, price, includes_vat, is_primary, updated_at").order("id").range(a, b)),
-    supabase.from("suppliers").select("id, name, phone").order("name"),
+    fetchAll<Price>((a, b) => supabase.from("component_prices").select("id, component_id, supplier_id, price, list_price, discount_pct, includes_vat, is_primary, updated_at").order("id").range(a, b)),
+    supabase.from("suppliers").select("id, name, phone, notes").order("name"),
   ]);
   if (suppliers.error) throw suppliers.error;
   return { components, prices, suppliers: (suppliers.data ?? []) as Supplier[] };
@@ -80,9 +83,6 @@ const category = ref<CatalogCategory | "all">("on_grid");
 function show(which: "components" | "prices") {
   tab.value = which;
 }
-function toggleAdding() {
-  adding.value = !adding.value;
-}
 const slot = ref("all");
 const search = ref("");
 const slotItems = computed(() => [{ value: "all", label: t("offers.catalog.all") }, ...slots.value]);
@@ -108,7 +108,7 @@ const num = (v: unknown) => (v === "" || v === null || v === undefined ? null : 
 // ---- one component, with its suppliers ----
 const open = ref(false);
 const form = ref<Component | null>(null);
-type PriceRow = { id: string | null; supplier_id: string; price: number | string; includes_vat: boolean; is_primary: boolean };
+type PriceRow = { id: string | null; supplier_id: string; list_price: number | string; discount_pct: number | string; includes_vat: boolean; is_primary: boolean };
 const rows = ref<PriceRow[]>([]);
 const history = ref<{ id: number; supplier_id: string; old_price: number | null; new_price: number; changed_at: string }[]>([]);
 const saving = ref(false);
@@ -117,7 +117,7 @@ async function edit(c: Component | null) {
   form.value = c
     ? { ...c, categories: [...c.categories] }
     : { id: "", slot: slot.value === "all" ? "" : slot.value, categories: [category.value === "all" ? "on_grid" : category.value], brand: "", model: "", spec: "", unit: "pcs", origin: "", warranty: "1 year", rating: "", watts: null, kw: null, strings: null, min_kwp: null, max_kwp: null, markup_pct: null, vat_applies: true, is_default: false, active: true };
-  rows.value = c ? prices.value.filter((p) => p.component_id === c.id).map((p) => ({ id: p.id, supplier_id: p.supplier_id, price: p.price, includes_vat: p.includes_vat, is_primary: p.is_primary })) : [];
+  rows.value = c ? prices.value.filter((p) => p.component_id === c.id).map((p) => ({ id: p.id, supplier_id: p.supplier_id, list_price: p.list_price ?? p.price, discount_pct: p.discount_pct, includes_vat: p.includes_vat, is_primary: p.is_primary })) : [];
   history.value = [];
   open.value = true;
   if (c) {
@@ -131,11 +131,9 @@ function toggleCategory(value: string, on: boolean | "indeterminate") {
 }
 function addRow() {
   const free = suppliers.value.find((s) => !rows.value.some((r) => r.supplier_id === s.id));
-  if (free) rows.value.push({ id: null, supplier_id: free.id, price: "", includes_vat: true, is_primary: rows.value.length === 0 });
+  if (free) rows.value.push({ id: null, supplier_id: free.id, list_price: "", discount_pct: 0, includes_vat: true, is_primary: false });
 }
-function makePrimary(row: PriceRow) {
-  for (const r of rows.value) r.is_primary = r === row;
-}
+const net = (r: PriceRow) => (r.list_price === "" ? null : Number(r.list_price) * (1 - (Number(r.discount_pct) || 0) / 100));
 function removeRow(i: number) {
   rows.value.splice(i, 1);
 }
@@ -166,15 +164,15 @@ async function save() {
   f.id = componentId;
   // one default per line
   if (values.is_default) await supabase.from("pricing_components").update({ is_default: false }).eq("slot", values.slot).neq("id", componentId);
-  const kept = rows.value.filter((r) => r.price !== "" && r.price !== null);
+  const kept = rows.value.filter((r) => r.list_price !== "" && r.list_price !== null);
   const gone = prices.value.filter((p) => p.component_id === componentId && !kept.some((r) => r.id === p.id)).map((p) => p.id);
   if (gone.length) {
     const { error } = await supabase.from("component_prices").delete().in("id", gone);
     if (error) return failedWith(error.message);
   }
-  // the primary one last, so that it stays the primary
-  for (const r of [...kept].sort((a, b) => Number(a.is_primary) - Number(b.is_primary))) {
-    const { error } = await supabase.from("component_prices").upsert({ component_id: componentId, supplier_id: r.supplier_id, price: Number(r.price), includes_vat: r.includes_vat, is_primary: r.is_primary }, { onConflict: "component_id,supplier_id" });
+  // the database computes the net price and picks the supplier offers use
+  for (const r of kept) {
+    const { error } = await supabase.from("component_prices").upsert({ component_id: componentId, supplier_id: r.supplier_id, price: net(r), list_price: Number(r.list_price), discount_pct: Number(r.discount_pct) || 0, includes_vat: r.includes_vat }, { onConflict: "component_id,supplier_id" });
     if (error) return failedWith(error.message);
   }
   await refresh();
@@ -194,55 +192,9 @@ async function remove() {
   open.value = false;
 }
 
-// ---- a supplier's new price list ----
-const supplier = ref<string | undefined>(suppliers.value[0]?.id);
-const onlyHis = ref(true);
-const changes = reactive<Record<string, string>>({});
-const priceOf = (componentId: string) => prices.value.find((p) => p.component_id === componentId && p.supplier_id === supplier.value);
-const listed = computed(() => shown.value.filter((c) => !onlyHis.value || priceOf(c.id) || changes[c.id] !== undefined));
-const changed = computed(() => Object.entries(changes).filter(([id, v]) => v !== "" && Number(v) !== priceOf(id)?.price));
-watch(supplier, () => {
-  for (const k of Object.keys(changes)) delete changes[k];
-});
-function type(componentId: string, v: string | number) {
-  changes[componentId] = String(v);
-}
-async function saveList() {
-  if (!supplier.value || !changed.value.length || saving.value) return;
-  saving.value = true;
-  for (const [componentId, v] of changed.value) {
-    const current = priceOf(componentId);
-    const { error } = current
-      ? await supabase.from("component_prices").update({ price: Number(v) }).eq("id", current.id)
-      : await supabase.from("component_prices").insert({ component_id: componentId, supplier_id: supplier.value, price: Number(v) });
-    if (error) return failedWith(error.message);
-    delete changes[componentId];
-  }
-  await refresh();
-  saving.value = false;
-  toast.add({ title: t("offers.catalog.saved"), color: "success" });
-}
-async function makePrimaryNow(componentId: string) {
-  const current = priceOf(componentId);
-  if (!current) return;
-  const { error } = await supabase.from("component_prices").update({ is_primary: true }).eq("id", current.id);
-  if (error) return failedWith(error.message);
-  await refresh();
-}
+// the products as the supplier price list shows them
+const priceItems = computed(() => shown.value.map((c) => ({ id: c.id, line: slotName(c.slot), name: title(c) })));
 
-const newSupplier = reactive({ name: "", phone: "" });
-const adding = ref(false);
-async function addSupplier() {
-  if (!newSupplier.name.trim()) return;
-  const { data, error } = await supabase.from("suppliers").insert({ name: newSupplier.name.trim(), phone: newSupplier.phone.trim() || null }).select("id").single();
-  if (error) return failedWith(error.message);
-  await refresh();
-  supplier.value = data.id;
-  onlyHis.value = false;
-  newSupplier.name = "";
-  newSupplier.phone = "";
-  adding.value = false;
-}
 </script>
 
 <template>
@@ -281,7 +233,7 @@ async function addSupplier() {
                   <th class="p-3 text-start">{{ t("offers.catalog.line") }}</th>
                   <th class="p-3 text-start">{{ t("offers.catalog.item") }}</th>
                   <th class="p-3 text-start">{{ t("offers.catalog.range") }}</th>
-                  <th class="p-3 text-start">{{ t("offers.catalog.primary") }}</th>
+                  <th class="p-3 text-start">{{ t("offers.supplier") }}</th>
                   <th class="p-3 text-start">{{ t("offers.catalog.price") }}</th>
                   <th class="p-3 text-start">{{ t("offers.catalog.markup") }}</th>
                   <th class="p-3 text-start">{{ t("offers.catalog.sellPrice") }}</th>
@@ -312,49 +264,8 @@ async function addSupplier() {
           </div>
         </template>
 
-        <!-- a supplier's prices -->
-        <template v-else>
-          <div class="flex flex-wrap items-center gap-3">
-            <USelectMenu v-model="supplier" :items="supplierItems" value-key="value" :placeholder="t('offers.catalog.chooseSupplier')" class="w-64" />
-            <UButton v-if="canEdit" color="neutral" variant="outline" icon="i-lucide-plus" :label="t('offers.catalog.addSupplier')" @click="toggleAdding" />
-            <UCheckbox v-model="onlyHis" :label="t('offers.catalog.onlyHis')" />
-            <UButton v-if="canEdit" class="ms-auto" icon="i-lucide-save" :disabled="!changed.length" :loading="saving" :label="t('offers.catalog.saveChanges', { n: changed.length })" @click="saveList" />
-          </div>
-          <div v-if="adding" class="kords-card flex flex-wrap items-end gap-2 p-4">
-            <UFormField :label="t('offers.catalog.supplierName')"><UInput v-model="newSupplier.name" class="w-56" /></UFormField>
-            <UFormField :label="t('offers.catalog.phone')"><UInput v-model="newSupplier.phone" class="w-44" dir="ltr" /></UFormField>
-            <UButton :label="t('offers.catalog.addSupplier')" :disabled="!newSupplier.name.trim()" @click="addSupplier" />
-          </div>
-          <p v-if="!listed.length" class="py-16 text-center text-muted">{{ t("offers.catalog.empty") }}</p>
-          <div v-else class="kords-card overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead class="text-xs text-muted">
-                <tr class="border-b border-default">
-                  <th class="p-3 text-start">{{ t("offers.catalog.line") }}</th>
-                  <th class="p-3 text-start">{{ t("offers.catalog.item") }}</th>
-                  <th class="p-3 text-start">{{ t("offers.catalog.price") }}</th>
-                  <th class="p-3 text-start">{{ t("offers.date") }}</th>
-                  <th class="p-3 text-start">{{ t("offers.catalog.primary") }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="c in listed" :key="c.id" class="border-b border-default last:border-0">
-                  <td class="p-3"><bdi dir="ltr">{{ slotName(c.slot) }}</bdi></td>
-                  <td class="p-3 font-medium"><bdi dir="ltr">{{ title(c) }}</bdi></td>
-                  <td class="p-3">
-                    <UInput :model-value="(changes[c.id] ?? priceOf(c.id)?.price ?? '') as never" type="number" min="0" step="any" :disabled="!canEdit || !supplier" class="w-36" :color="changed.some(([id]) => id === c.id) ? 'warning' : undefined" :highlight="changed.some(([id]) => id === c.id)" @update:model-value="(v: string | number) => type(c.id, v)" />
-                  </td>
-                  <td class="p-3 text-muted">{{ priceOf(c.id) ? formatDMY(priceOf(c.id)!.updated_at) : "—" }}</td>
-                  <td class="p-3">
-                    <UBadge v-if="priceOf(c.id)?.is_primary" color="success" variant="subtle" :label="t('offers.catalog.primary')" />
-                    <UButton v-else-if="canEdit && priceOf(c.id)" size="xs" color="neutral" variant="outline" :label="t('offers.catalog.makePrimary')" @click="makePrimaryNow(c.id)" />
-                    <span v-else class="text-muted">—</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </template>
+        <!-- suppliers and their prices -->
+        <SupplierPrices v-else :items="priceItems" :prices="prices" :suppliers="suppliers" :can-edit="canEdit" @saved="() => { refresh(); }" />
       </div>
 
       <UModal v-model:open="open" :title="form?.id ? t('offers.catalog.edit') : t('offers.catalog.add')" :ui="{ content: 'max-w-3xl' }">
@@ -393,10 +304,11 @@ async function addSupplier() {
               <h4 class="text-sm font-semibold text-highlighted">{{ t("offers.catalog.suppliers") }}</h4>
               <div v-for="(r, i) in rows" :key="r.id ?? r.supplier_id" class="flex flex-wrap items-center gap-2">
                 <USelect v-model="r.supplier_id" :items="supplierItems" value-key="value" :disabled="!canEdit || !!r.id" class="w-48" />
-                <UInput v-model="r.price as number" type="number" min="0" step="any" :placeholder="t('offers.catalog.price')" :disabled="!canEdit" class="w-32" />
+                <UInput v-model="r.list_price as number" type="number" min="0" step="any" :placeholder="t('offers.catalog.listPrice')" :disabled="!canEdit" class="w-32" />
+                <UInput v-model="r.discount_pct as number" type="number" min="0" max="100" step="any" :placeholder="t('offers.catalog.discount')" :aria-label="t('offers.catalog.discount')" :disabled="!canEdit" class="w-20" />
+                <span class="text-sm font-semibold"><bdi dir="ltr">{{ net(r) === null ? "—" : money(net(r)!) }}</bdi></span>
                 <UCheckbox v-model="r.includes_vat" :label="t('offers.catalog.includesVat')" :disabled="!canEdit" />
                 <UBadge v-if="r.is_primary" color="success" variant="subtle" :label="t('offers.catalog.primary')" />
-                <UButton v-else-if="canEdit" size="xs" color="neutral" variant="outline" :label="t('offers.catalog.makePrimary')" @click="makePrimary(r)" />
                 <UButton v-if="canEdit" color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('common.delete')" @click="removeRow(i)" />
               </div>
               <UButton v-if="canEdit && rows.length < suppliers.length" color="neutral" variant="outline" size="sm" icon="i-lucide-plus" :label="t('offers.catalog.addSupplierPrice')" @click="addRow" />
