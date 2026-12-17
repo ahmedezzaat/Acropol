@@ -5,17 +5,23 @@ const supabase = useSupabaseClient();
 const toast = useToast();
 const { t } = useI18n();
 
-interface Settings { enabled: boolean; include_manual: boolean; scope: "deal" | "contact"; admin_override: boolean; count_from: string | null }
+interface Settings { enabled: boolean; include_manual: boolean; scope: "deal" | "contact"; admin_override: boolean; override_users: string[]; count_from: string | null }
 const { data: saved, refresh } = useAsyncData<Settings | null>("admin-withdraw-settings", async () => {
-  const { data } = await supabase.from("deal_withdraw_settings").select("enabled, include_manual, scope, admin_override, count_from").eq("id", true).maybeSingle();
+  const { data } = await supabase.from("deal_withdraw_settings").select("enabled, include_manual, scope, admin_override, override_users, count_from").eq("id", true).maybeSingle();
   return (data as Settings | null) ?? null;
 });
-const form = reactive({ enabled: true, include_manual: false, scope: "deal" as "deal" | "contact", admin_override: false, includePast: true });
+const form = reactive({ enabled: true, include_manual: false, scope: "deal" as "deal" | "contact", admin_override: false, override_users: [] as string[], includePast: true });
+// the people who may assign a withdrawn deal back without being admins
+const { data: people } = useAsyncData("admin-withdraw-people", async () => {
+  const { data } = await supabase.from("profiles").select("id, full_name, email").eq("is_active", true).order("full_name");
+  return (data ?? []) as { id: string; full_name: string | null; email: string }[];
+});
+const peopleItems = computed(() => (people.value ?? []).map((p) => ({ label: p.full_name || p.email, value: p.id })));
 watch(
   saved,
   (s) => {
     if (!s) return;
-    Object.assign(form, { enabled: s.enabled, include_manual: s.include_manual, scope: s.scope, admin_override: s.admin_override, includePast: s.count_from === null });
+    Object.assign(form, { enabled: s.enabled, include_manual: s.include_manual, scope: s.scope, admin_override: s.admin_override, override_users: [...s.override_users], includePast: s.count_from === null });
   },
   { immediate: true },
 );
@@ -39,6 +45,7 @@ async function save() {
       include_manual: form.include_manual,
       scope: form.scope,
       admin_override: form.admin_override,
+      override_users: form.override_users,
       // "past ones too": no starting point. Switching it off starts counting now (an earlier start is kept).
       count_from: form.includePast ? null : (saved.value.count_from ?? new Date().toISOString()),
       updated_at: new Date().toISOString(),
@@ -67,6 +74,9 @@ async function save() {
           <USelect v-model="form.scope" :items="scopeItems" value-key="value" class="w-full" />
         </UFormField>
         <USwitch v-model="form.admin_override" :label="t('admin.withdraw.adminOverride')" :description="t('admin.withdraw.adminOverrideHelp')" />
+        <UFormField :label="t('admin.withdraw.overrideUsers')" :help="t('admin.withdraw.overrideUsersHelp')">
+          <USelectMenu v-model="form.override_users" :items="peopleItems" value-key="value" multiple :placeholder="t('admin.withdraw.noOverrideUsers')" class="w-full" />
+        </UFormField>
         <USwitch v-model="form.includePast" :label="t('admin.withdraw.includePast')" :description="t('admin.withdraw.includePastHelp')" />
         <p v-if="!form.includePast && saved.count_from" class="text-xs text-muted">{{ t("admin.withdraw.countingSince", { date: formatDMYTime(saved.count_from, "ar") }) }}</p>
       </div>

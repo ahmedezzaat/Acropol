@@ -591,7 +591,10 @@
       "includePastHelp": "When off, the rule starts from the moment you save; earlier withdrawals are ignored.",
       "countingSince": "Counting withdrawals since {date}",
       "saved": "Settings saved",
-      "saveFailed": "Could not save the settings"
+      "saveFailed": "Could not save the settings",
+      "overrideUsers": "Assign despite the block: allowed people",
+      "overrideUsersHelp": "They may give a withdrawn deal back to the same agent without being admins. They still need the permission to assign deals.",
+      "noOverrideUsers": "Nobody"
     },
     "whatsappAi": {
       "title": "WhatsApp assistant"
