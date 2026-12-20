@@ -12,11 +12,11 @@ const canManage = computed(() => hasPermission("crm_kpi", "manage"));
 // the functions and tables of migration 0206 are not in the generated types
 type Res = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Res;
+type Chain = Res & { eq: (k: string, v: unknown) => Chain; is: (k: string, v: null) => Chain; in: (k: string, v: string[]) => Chain };
 const table = (name: string) => supabase.from(name as never) as unknown as {
-  select: (c: string) => Res & { eq: (k: string, v: unknown) => Res };
-  upsert: (v: unknown) => Res;
+  select: (c: string) => Chain;
   insert: (v: Record<string, unknown> | Record<string, unknown>[]) => Res;
-  delete: () => { eq: (k: string, v: unknown) => Res };
+  delete: () => Chain;
 };
 
 interface TeleRow {
@@ -26,6 +26,7 @@ interface TeleRow {
 interface SalesRow {
   user_id: string; full_name: string; received: number; contacted: number; within_target: number;
   avg_hours: number | null; meetings: number; quotes: number; won: number; won_value: number;
+  contract_value: number; new_customers: number;
 }
 
 const tab = ref<"tele" | "sales">("tele");
@@ -89,21 +90,33 @@ const quarterUnits = computed(() => {
 // the share of the quarter's target that belongs to the period: all of it for a quarter
 const periodShare = computed(() => Math.min((range.value.to.getTime() - range.value.from.getTime()) / (quarter.value.to.getTime() - quarter.value.from.getTime()), 1));
 
+type GoalType = "seller" | "telesales";
 const { data, refresh, status } = useAsyncData(
   "kpi-data",
   async () => {
     const args = { p_from: range.value.from.toISOString(), p_to: range.value.to.toISOString() };
-    const [tele, sales, targets, own] = await Promise.all([
+    const gy = quarter.value.from.getFullYear();
+    const gq = Math.floor(quarter.value.from.getMonth() / 3) + 1;
+    const [tele, sales, goals, shared] = await Promise.all([
       rpc("kpi_telesales", args),
       rpc("kpi_sales", args),
-      table("kpi_targets").select("key, value"),
-      table("kpi_user_targets").select("user_id, key, value"),
+      table("kpi_goals").select("scope, user_id, key, value").eq("year", gy).eq("quarter", gq).in("scope", ["seller", "telesales", "user"]),
+      rpc("kpi_company_targets", { p_year: gy, p_quarter: gq }),
     ]);
+    // the target of the quarter: a person's own, else the one of his type
+    const byType: Record<string, Record<string, number>> = { seller: {}, telesales: {} };
     const mine: Record<string, Record<string, number>> = {};
-    for (const r of (own.data ?? []) as { user_id: string; key: string; value: number }[]) (mine[r.user_id] ||= {})[r.key] = Number(r.value);
-    const tg: Record<string, number | null> = {};
-    for (const r of (targets.data ?? []) as { key: string; value: number | null }[]) tg[r.key] = r.value === null ? null : Number(r.value);
-    return { tele: (tele.data ?? []) as TeleRow[], sales: (sales.data ?? []) as SalesRow[], tg, mine };
+    const own: Record<string, Record<string, number>> = {};
+    for (const r of (goals.data ?? []) as { scope: string; user_id: string | null; key: string; value: number }[]) {
+      if (r.scope === "user" && r.user_id) (own[r.user_id] ||= {})[r.key] = Number(r.value);
+      else if (byType[r.scope]) byType[r.scope]![r.key] = Number(r.value);
+    }
+    for (const [u, v] of Object.entries(own)) mine[u] = { ...v };
+    // the company's sales target, shared between the sellers (their own target first)
+    for (const r of (shared.data ?? []) as { user_id: string; key: string; target: number | null }[]) {
+      if (r.target !== null) (mine[r.user_id] ||= {})[r.key] = Number(r.target);
+    }
+    return { tele: (tele.data ?? []) as TeleRow[], sales: (sales.data ?? []) as SalesRow[], byType, mine };
   },
   { watch: [period] },
 );
@@ -115,34 +128,39 @@ function tone(actual: number | null, target: number | null | undefined, higherIs
   return (higherIsBetter ? actual >= target : actual <= target) ? "success" : "error";
 }
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
-const fmt = (n: number | null, suffix = "") => (n === null ? "—" : `${Number.isInteger(n) ? n : n.toFixed(1)}${suffix}`);
-const money = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
+// English digits with thousands separators everywhere
+const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const fmt = (n: number | null, suffix = "") => (n === null ? "—" : `${nf.format(n)}${suffix}`);
+const money = (n: number) => nf.format(n);
 // a person's own target, else the general one
-const tgtFor = (uid: string, k: string) => data.value?.mine[uid]?.[k] ?? data.value?.tg[k] ?? null;
+const tgtFor = (uid: string, type: GoalType, k: string) => data.value?.mine[uid]?.[k] ?? data.value?.byType[type]?.[k] ?? null;
 
-// a count KPI: the total of the period against its share of the quarter's target, or the average per unit
-function countCell(uid: string, key: string, targetKey: string, actual: number, sub = "") {
-  const quarterTarget = tgtFor(uid, targetKey);
+// a count KPI: the total of the period against its share of the quarter's target, or the average per unit.
+// A "daily" target (new customers per day) is turned into the quarter's by its working days.
+function countCell(uid: string, type: GoalType, key: string, targetKey: string, actual: number, sub = "", opts: { daily?: boolean; money?: boolean } = {}) {
+  const raw = tgtFor(uid, type, targetKey);
+  const quarterTarget = raw === null ? null : opts.daily ? raw * quarterUnits.value.day : raw;
+  const show = (n: number | null) => (n === null ? "—" : opts.money ? money(Math.round(n)) : fmt(n));
   if (unit.value === "total") {
     const target = quarterTarget === null ? null : Math.round(quarterTarget * periodShare.value * 10) / 10;
-    return { key, value: fmt(actual), target: fmt(target), tone: tone(actual, target), sub };
+    return { key, value: show(actual), target: show(target), tone: tone(actual, target), sub };
   }
   const u = unit.value;
   const avg = Math.round((actual / elapsedUnits.value[u]) * 10) / 10;
   const targetAvg = quarterTarget === null ? null : Math.round((quarterTarget / quarterUnits.value[u]) * 10) / 10;
-  return { key, value: fmt(avg), target: fmt(targetAvg), tone: tone(avg, targetAvg), sub };
+  return { key, value: show(avg), target: show(targetAvg), tone: tone(avg, targetAvg), sub };
 }
 
 const teleRows = computed(() =>
   (data.value?.tele ?? []).map((r) => {
-    const tgt = (k: string) => tgtFor(r.user_id, k);
+    const tgt = (k: string) => tgtFor(r.user_id, "telesales", k);
     const accept = pct(r.accepted, r.handoffs);
     const progress = pct(r.progressed, r.accepted);
     return {
       r,
       cells: [
-        countCell(r.user_id, "calls", "tele_calls", r.calls),
-        countCell(r.user_id, "handoffs", "tele_handoffs", r.handoffs),
+        countCell(r.user_id, "telesales", "calls", "tele_calls", r.calls),
+        countCell(r.user_id, "telesales", "handoffs", "tele_handoffs", r.handoffs),
         { key: "acceptance", value: fmt(accept, "%"), target: fmt(tgt("tele_acceptance"), "%"), tone: tone(accept, tgt("tele_acceptance")), sub: t("crm.kpi.acceptSub", { a: r.accepted, rj: r.rejected, p: r.pending }) },
         { key: "quality", value: fmt(r.quality_avg), target: fmt(tgt("tele_quality")), tone: tone(r.quality_avg, tgt("tele_quality")), sub: t("crm.kpi.qualitySub", { n: r.quality_n }) },
         { key: "progression", value: fmt(progress, "%"), target: fmt(tgt("tele_progression"), "%"), tone: tone(progress, tgt("tele_progression")), sub: t("crm.kpi.progressSub", { a: r.progressed, b: r.accepted }) },
@@ -152,16 +170,17 @@ const teleRows = computed(() =>
 );
 const salesRows = computed(() =>
   (data.value?.sales ?? []).map((r) => {
-    const tgt = (k: string) => tgtFor(r.user_id, k);
+    const tgt = (k: string) => tgtFor(r.user_id, "seller", k);
     const within = pct(r.within_target, r.received);
     const close = pct(r.won, r.quotes);
     return {
       r,
       cells: [
         { key: "firstContact", value: r.avg_hours === null ? "—" : `${fmt(Number(r.avg_hours))} ${t("crm.kpi.hours")}`, target: `${fmt(tgt("sales_first_contact_hours"))} ${t("crm.kpi.hours")}`, tone: tone(r.avg_hours === null ? null : Number(r.avg_hours), tgt("sales_first_contact_hours"), false), sub: t("crm.kpi.firstSub", { w: within ?? 0, n: r.received }) },
-        countCell(r.user_id, "meetings", "sales_meetings", r.meetings),
-        countCell(r.user_id, "quotes", "sales_quotes", r.quotes),
-        countCell(r.user_id, "deals", "sales_deals", r.won, r.won ? money(Number(r.won_value)) : ""),
+        countCell(r.user_id, "seller", "newCustomers", "sales_new_per_day", r.new_customers, "", { daily: true }),
+        countCell(r.user_id, "seller", "meetings", "sales_meetings", r.meetings),
+        countCell(r.user_id, "seller", "quotes", "sales_quotes", r.quotes),
+        countCell(r.user_id, "seller", "salesValue", "sales_value", Number(r.contract_value), t("crm.kpi.dealsSub", { n: r.won }), { money: true }),
         { key: "closeRate", value: fmt(close, "%"), target: fmt(tgt("sales_close_rate"), "%"), tone: tone(close, tgt("sales_close_rate")), sub: "" },
       ],
     };
@@ -169,56 +188,92 @@ const salesRows = computed(() =>
 );
 const toneClass: Record<Tone, string> = { success: "text-success", error: "text-error", neutral: "text-highlighted" };
 
-// --- targets: the general ones, or one person's own ---
-const TARGET_KEYS = [
-  "tele_calls", "tele_handoffs", "tele_acceptance", "tele_quality", "tele_progression",
-  "sales_first_contact_hours", "sales_meetings", "sales_quotes", "sales_deals", "sales_close_rate",
+// --- targets: one measure at a time; the company's (or everyone's) target on top, people below ---
+interface Metric { key: string; group: GoalType; shared: boolean; adds: boolean; money?: boolean }
+// shared: the company sets one total for the quarter and it is divided between the people
+const METRICS: Metric[] = [
+  { key: "sales_value", group: "seller", shared: true, adds: true, money: true },
+  { key: "sales_quotes", group: "seller", shared: true, adds: true },
+  { key: "sales_new_per_day", group: "seller", shared: false, adds: false },
+  { key: "sales_meetings", group: "seller", shared: false, adds: true },
+  { key: "sales_first_contact_hours", group: "seller", shared: false, adds: false },
+  { key: "sales_close_rate", group: "seller", shared: false, adds: false },
+  { key: "tele_calls", group: "telesales", shared: true, adds: true },
+  { key: "tele_handoffs", group: "telesales", shared: false, adds: true },
+  { key: "tele_acceptance", group: "telesales", shared: false, adds: false },
+  { key: "tele_quality", group: "telesales", shared: false, adds: false },
+  { key: "tele_progression", group: "telesales", shared: false, adds: false },
 ];
 const targetsOpen = ref(false);
-const draft = ref<Record<string, string>>({});
 const saving = ref(false);
-const GENERAL = "__general__";
-const targetFor = ref<string>(GENERAL);
-// people with a row in either table; the keys of their team only
-const peopleItems = computed(() => {
-  const seen = new Map<string, string>();
-  for (const r of [...(data.value?.tele ?? []), ...(data.value?.sales ?? [])]) seen.set(r.user_id, r.full_name);
-  return [{ value: GENERAL, label: t("crm.kpi.general") }, ...[...seen].map(([value, label]) => ({ value, label }))];
-});
-const shownKeys = computed(() => {
-  if (targetFor.value === GENERAL) return TARGET_KEYS;
-  const isTele = (data.value?.tele ?? []).some((r) => r.user_id === targetFor.value);
-  const isSales = (data.value?.sales ?? []).some((r) => r.user_id === targetFor.value);
-  return TARGET_KEYS.filter((k) => (k.startsWith("tele_") && isTele) || (k.startsWith("sales_") && isSales));
-});
-function fillDraft() {
-  const uid = targetFor.value;
-  draft.value = Object.fromEntries(
-    TARGET_KEYS.map((k) => {
-      const v = uid === GENERAL ? (data.value?.tg[k] ?? null) : (data.value?.mine[uid]?.[k] ?? null);
-      return [k, v === null ? "" : String(v)];
-    }),
-  );
+const goalYear = ref(new Date().getFullYear());
+const metricKey = ref("sales_value");
+const metric = computed(() => METRICS.find((m) => m.key === metricKey.value)!);
+const top = ref<string[]>(["", "", "", ""]); // the company's total, or the same target for everyone
+const own = ref<Record<string, string[]>>({}); // people's own targets (what differs)
+const yearItems = computed(() => [goalYear.value - 1, goalYear.value, goalYear.value + 1, goalYear.value + 2].filter((v, i, a) => a.indexOf(v) === i).map((v) => ({ value: v, label: String(v) })));
+const metricItems = computed(() => [
+  { type: "label" as const, label: t("crm.kpi.sales") },
+  ...METRICS.filter((m) => m.group === "seller").map((m) => ({ value: m.key, label: t(`crm.kpi.targetNames.${m.key}`) })),
+  { type: "label" as const, label: t("crm.kpi.tele") },
+  ...METRICS.filter((m) => m.group === "telesales").map((m) => ({ value: m.key, label: t(`crm.kpi.targetNames.${m.key}`) })),
+]);
+const people = computed(() => ((metric.value.group === "seller" ? data.value?.sales : data.value?.tele) ?? []).map((r) => ({ id: r.user_id, name: r.full_name })));
+const topScope = computed(() => (metric.value.shared ? "company" : metric.value.group));
+const num = (v: string | undefined) => (v === undefined || v === "" ? null : Number(v));
+const unitOf = (k: string) => t(`crm.kpi.targetUnits.${k}`);
+// what a person gets in a quarter: his own number, else (shared) his part of what is left of the company's total, else the same for everyone
+function effective(uid: string, q: number): number | null {
+  const mine = num(own.value[uid]?.[q]);
+  if (mine !== null) return mine;
+  const total = num(top.value[q]);
+  if (total === null) return null;
+  if (!metric.value.shared) return total;
+  const list = people.value;
+  const fixed = list.reduce((a, p) => a + (num(own.value[p.id]?.[q]) ?? 0), 0);
+  const free = list.filter((p) => num(own.value[p.id]?.[q]) === null).length;
+  return free ? Math.max(total - fixed, 0) / free : null;
 }
-watch(targetFor, fillDraft);
-function openTargets() {
-  targetFor.value = GENERAL;
-  fillDraft();
+const fmtN = (n: number | null) => (n === null ? "" : nf.format(metric.value.money ? Math.round(n) : n));
+const allocated = (q: number) => people.value.reduce((a, p) => a + (effective(p.id, q) ?? 0), 0);
+const yearOf = (arr: string[]) => arr.reduce((a, v) => a + (num(v) ?? 0), 0);
+const hasOwn = (uid: string) => (own.value[uid] ?? []).some((v) => v !== "");
+async function loadDraft() {
+  const { data: rows } = await table("kpi_goals").select("scope, user_id, quarter, value").eq("year", goalYear.value).eq("key", metricKey.value).in("scope", [topScope.value, "user"]);
+  const t4 = ["", "", "", ""];
+  const tp = [...t4];
+  const ow: Record<string, string[]> = {};
+  for (const r of (rows ?? []) as { scope: string; user_id: string | null; quarter: number; value: number }[]) {
+    if (r.scope === "user" && r.user_id) (ow[r.user_id] ||= [...t4])[r.quarter - 1] = String(r.value);
+    else if (r.scope === topScope.value && !r.user_id) tp[r.quarter - 1] = String(r.value);
+  }
+  top.value = tp;
+  own.value = ow;
+}
+watch([goalYear, metricKey], () => targetsOpen.value && loadDraft());
+async function openTargets() {
+  await loadDraft();
   targetsOpen.value = true;
 }
+function setOwn(uid: string, q: number, v: string) {
+  const row = own.value[uid] ? [...own.value[uid]!] : ["", "", "", ""];
+  row[q] = v;
+  own.value = { ...own.value, [uid]: row };
+}
+const resetPerson = (uid: string) => {
+  const { [uid]: _gone, ...rest } = own.value;
+  own.value = rest;
+};
 async function saveTargets() {
   saving.value = true;
-  let error: { message: string } | null = null;
-  if (targetFor.value === GENERAL) {
-    const rows = TARGET_KEYS.map((k) => ({ key: k, value: draft.value[k] === "" ? null : Number(draft.value[k]), updated_at: new Date().toISOString() }));
-    ({ error } = await table("kpi_targets").upsert(rows));
-  } else {
-    // the person's own targets: what is filled in replaces the general one, an empty field goes back to it
-    const uid = targetFor.value;
-    ({ error } = await table("kpi_user_targets").delete().eq("user_id", uid));
-    const rows = shownKeys.value.filter((k) => draft.value[k] !== "").map((k) => ({ user_id: uid, key: k, value: Number(draft.value[k]) }));
-    if (!error && rows.length) ({ error } = await table("kpi_user_targets").insert(rows));
-  }
+  const ids = people.value.map((p) => p.id);
+  const delTop = table("kpi_goals").delete().eq("year", goalYear.value).eq("key", metricKey.value).eq("scope", topScope.value).is("user_id", null);
+  const delOwn = table("kpi_goals").delete().eq("year", goalYear.value).eq("key", metricKey.value).eq("scope", "user").in("user_id", ids);
+  let { error } = (await Promise.all([delTop, delOwn])).find((r) => r.error) ?? { error: null };
+  const rows: Record<string, unknown>[] = [];
+  top.value.forEach((v, i) => v !== "" && rows.push({ scope: topScope.value, user_id: null, year: goalYear.value, quarter: i + 1, key: metricKey.value, value: Number(v) }));
+  for (const id of ids) (own.value[id] ?? []).forEach((v, i) => v !== "" && rows.push({ scope: "user", user_id: id, year: goalYear.value, quarter: i + 1, key: metricKey.value, value: Number(v) }));
+  if (!error && rows.length) ({ error } = await table("kpi_goals").insert(rows));
   saving.value = false;
   if (error) {
     toast.add({ title: t("crm.kpi.saveFailed"), description: error.message, color: "error" });
@@ -313,21 +368,56 @@ async function saveScore() {
         </template>
       </div>
 
-      <UModal v-model:open="targetsOpen" :title="t('crm.kpi.targets')" :description="targetFor === GENERAL ? t('crm.kpi.targetsHelp') : t('crm.kpi.targetsPersonHelp')">
+      <UModal v-model:open="targetsOpen" :title="t('crm.kpi.targets')" :description="metric.shared ? t('crm.kpi.help.shared') : t('crm.kpi.help.same')" :ui="{ content: 'max-w-3xl' }">
         <template #body>
-          <div class="space-y-3">
-            <UFormField :label="t('crm.kpi.targetsFor')">
-              <USelect v-model="targetFor" :items="peopleItems" class="w-full" />
-            </UFormField>
-            <UFormField v-for="k in shownKeys" :key="k" :label="t(`crm.kpi.targetNames.${k}`)">
-              <UInput
-                v-model="draft[k]"
-                type="number"
-                inputmode="decimal"
-                :placeholder="targetFor === GENERAL ? t('crm.kpi.notSet') : t('crm.kpi.useGeneral', { v: data?.tg[k] ?? '—' })"
-                class="w-full"
-              />
-            </UFormField>
+          <div class="space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+              <UFormField :label="t('crm.kpi.measure')" class="col-span-2"><USelect v-model="metricKey" :items="metricItems" class="w-full" /></UFormField>
+              <UFormField :label="t('crm.kpi.year')"><USelect v-model="goalYear" :items="yearItems" class="w-full" /></UFormField>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[560px] text-sm">
+                <thead class="text-xs text-muted">
+                  <tr>
+                    <th class="p-2 text-start">{{ unitOf(metric.key) }}</th>
+                    <th v-for="q in 4" :key="q" class="p-2 text-start">{{ t("crm.kpi.quarterN", { n: q }) }}</th>
+                    <th class="p-2 text-start">{{ t("crm.kpi.yearTotal") }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-default">
+                  <tr class="bg-elevated/60">
+                    <td class="p-2 font-semibold">{{ metric.shared ? t("crm.kpi.companyRow") : t("crm.kpi.everyoneRow") }}</td>
+                    <td v-for="(_, i) in 4" :key="i" class="p-1.5"><UInput v-model="top[i]" type="number" inputmode="decimal" size="sm" class="w-28" /></td>
+                    <td class="p-2 font-medium">{{ metric.adds && yearOf(top) ? fmtN(yearOf(top)) : "" }}</td>
+                  </tr>
+                  <tr v-for="p in people" :key="p.id">
+                    <td class="p-2">
+                      <div class="flex items-center gap-1">
+                        <span>{{ p.name }}</span>
+                        <UButton v-if="hasOwn(p.id)" size="xs" color="neutral" variant="link" icon="i-lucide-rotate-ccw" :title="t('crm.kpi.resetPerson')" @click="resetPerson(p.id)" />
+                      </div>
+                    </td>
+                    <td v-for="(_, i) in 4" :key="i" class="p-1.5">
+                      <UInput
+                        :model-value="own[p.id]?.[i] ?? ''"
+                        type="number" inputmode="decimal" size="sm" class="w-28"
+                        :placeholder="fmtN(effective(p.id, i))"
+                        :color="num(own[p.id]?.[i]) !== null ? 'primary' : 'neutral'"
+                        @update:model-value="setOwn(p.id, i, String($event ?? ''))"
+                      />
+                    </td>
+                    <td class="p-2 text-muted">{{ metric.adds ? fmtN([0, 1, 2, 3].reduce((a, q) => a + (effective(p.id, q) ?? 0), 0) || null) : "" }}</td>
+                  </tr>
+                </tbody>
+                <tfoot v-if="metric.shared" class="text-xs text-muted">
+                  <tr>
+                    <td class="p-2">{{ t("crm.kpi.allocated") }}</td>
+                    <td v-for="(_, i) in 4" :key="i" class="p-2" :class="num(top[i]) !== null && Math.round(allocated(i)) !== Math.round(num(top[i])!) ? 'text-warning' : ''">{{ fmtN(allocated(i)) }}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
         </template>
         <template #footer><UButton :label="t('common.save')" :loading="saving" @click="saveTargets" /></template>
