@@ -56,6 +56,7 @@ const rigs = [
             <path d="M12 190v22M202 190l8 22M260 62l6 150" stroke="#B9C9DA" stroke-width="4" fill="none" />
             <rect x="48" y="12" width="236" height="56" rx="28" fill="#E9F1F8" />
             <path d="M76 12v56M256 12v56" stroke="#9FB4C9" stroke-width="2" />
+            <text x="166" y="50" text-anchor="middle" font-size="34" font-weight="800" fill="#0A3563" letter-spacing="1">Dimas</text>
           </g>
           <path d="M0 672V640h794v32z" fill="#0b2e57" />
         </svg>
@@ -63,6 +64,7 @@ const rigs = [
           <p>{{ h.system }}</p>
           <h1><bdi dir="ltr">{{ litres }}<small>{{ h.litres }}</small></bdi></h1>
           <p class="sub">{{ h.coverTag }}</p>
+          <div class="made"><b dir="ltr">Dimas</b><span>{{ h.madeIn }}</span></div>
         </div>
       </div>
       <div class="for">
@@ -243,6 +245,9 @@ const rigs = [
 <style>
 .sq {
   & .diagram { display: block; width: auto; height: auto; max-width: 140mm; max-height: 78mm; margin: 0 auto 5mm; border-radius: 3mm; }
+  & .made { display: inline-flex; align-items: baseline; gap: 3mm; margin-top: 7mm; padding: 2mm 5mm; border: 0.5mm solid #ffc24d; border-radius: 3mm; color: #fff; }
+  & .made b { font-size: 24pt; font-weight: 800; color: #ffc24d; letter-spacing: 0.3mm; }
+  & .made span { font-size: 11pt; font-weight: 600; color: #cbe6fa; }
   & .diagram.tall { max-height: 95mm; }
   & .specs { list-style: none; font-size: 9pt; }
   & .specs li { display: flex; gap: 2.5mm; margin-bottom: 1.6mm; }
