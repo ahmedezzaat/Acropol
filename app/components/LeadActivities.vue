@@ -38,7 +38,7 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
 const addRow = (row: Record<string, unknown>) =>
   (supabase.from("lead_activities") as unknown as { insert: (v: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> }).insert(row);
 
-const { data, refresh } = await useAsyncData(`lead-activities-${props.leadId}`, async () => {
+const { data, refresh } = useAsyncData(`lead-activities-${props.leadId}`, async () => {
   const [acts, types, people, cats, agents] = await Promise.all([
     supabase.from("lead_activities").select("*").eq("lead_id", props.leadId).order("created_at", { ascending: false }),
     supabase.from("activity_types").select("key, name, icon").order("sort_order"),

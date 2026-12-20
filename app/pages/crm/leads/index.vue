@@ -636,6 +636,11 @@ function backToList() {
                 </p>
               </div>
 
+              <!-- Calls, notes and the next call; hand an interested lead over to sales -->
+              <div class="kords-card p-5">
+                <LeadActivities :key="selectedLead.id" :lead-id="selectedLead.id" :lead-name="selectedLead.name" :can-edit="hasPermission('crm_leads', 'edit')" />
+              </div>
+
               <!-- Deals -->
               <div v-if="canSeeDeals" class="kords-card p-5">
                 <div class="mb-3 flex items-center justify-between gap-2">
