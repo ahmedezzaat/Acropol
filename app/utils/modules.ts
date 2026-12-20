@@ -103,11 +103,10 @@ export const MODULES: ModuleDef[] = [
         ],
       },
       {
-        // Tele-sales: the workspace that calls leads and hands the interested ones to the sales team.
+        // Tele-sales: hand interested leads over to the sales team, and see everyone's calls (the calls are the lead's activities).
         key: "crm_telesales",
         labelKey: "resources.crm_telesales.label",
         actions: [
-          { key: "view", labelKey: "resources.crm_telesales.actions.view" },
           { key: "handoff", labelKey: "resources.crm_telesales.actions.handoff" },
           { key: "view_all", labelKey: "resources.crm_telesales.actions.view_all" },
         ],

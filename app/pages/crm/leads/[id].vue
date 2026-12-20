@@ -252,6 +252,9 @@ async function remove() {
         </UFormField>
 
         <UButton v-if="canEdit" :label="t('common.save')" :loading="saving" @click="save" />
+
+        <USeparator class="my-6" />
+        <LeadActivities :lead-id="leadId" :lead-name="lead.name" :can-edit="canEdit" />
       </div>
     </template>
   </UDashboardPanel>

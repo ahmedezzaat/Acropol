@@ -10,7 +10,6 @@ const { t } = useI18n();
 
 const resourceRoutes: Record<string, string> = {
   crm_leads: "/crm/leads",
-  crm_telesales: "/crm/telesales",
   crm_deals: "/crm/deals",
   crm_quotes: "/crm/quotes",
   crm_offers: "/crm/offers",
@@ -22,7 +21,7 @@ const resourceRoutes: Record<string, string> = {
 };
 
 // leads, deals, contracts, visits; anything else keeps its place after them
-const CRM_MENU_ORDER = ["crm_telesales", "crm_leads", "crm_deals", "crm_customers", "crm_visits"];
+const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_customers", "crm_visits"];
 
 const route = useRoute();
 
@@ -55,7 +54,7 @@ function moduleLinks(m: (typeof MODULES)[number]): NavigationMenuItem[] {
   // the home page instead of a place in the CRM menu.
   const resourceLinks = m.resources
     // Leads has its own "view" permission for the tab.
-    .filter((r) => (r.key === "crm_leads" ? hasPermission("crm_leads", "view") : hasAnyModulePermission(r.key)) && r.key !== "crm_quotes" && r.key !== "crm_offers" && r.key !== "crm_chats")
+    .filter((r) => (r.key === "crm_leads" ? hasPermission("crm_leads", "view") : hasAnyModulePermission(r.key)) && r.key !== "crm_quotes" && r.key !== "crm_offers" && r.key !== "crm_chats" && r.key !== "crm_telesales")
     // the order of the CRM menu: contracts, then visits (the others keep the order they have)
     .sort((x, y) => CRM_MENU_ORDER.indexOf(x.key) - CRM_MENU_ORDER.indexOf(y.key))
     // the customers permission now opens the contracts page, named "العقود" in the menu
