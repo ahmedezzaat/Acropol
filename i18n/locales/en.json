@@ -547,6 +547,14 @@
         "move_to_quote": "Move a file to the proposal",
         "move_from_quote": "Move a proposal file to the technical office's files"
       }
+    },
+    "crm_telesales": {
+      "label": "Tele-sales",
+      "actions": {
+        "view": "Open the tele-sales screen and log calls",
+        "handoff": "Hand leads over to sales",
+        "view_all": "See everyone's calls and handovers"
+      }
     }
   },
   "auth": {
@@ -1617,6 +1625,42 @@
       "requestedBy": "Requested by {name}",
       "addFiles": "Attach files",
       "uploadFailed": "Could not upload the file"
+    },
+    "telesales": {
+      "title": "Tele-sales",
+      "mine": "My leads",
+      "search": "Search by name or number",
+      "callsToday": "Calls today",
+      "handoffsWeek": "Handovers this week",
+      "interestedToday": "Interested today",
+      "logCall": "Log a call",
+      "handoff": "Hand over to sales",
+      "outcome": "Call outcome",
+      "product": "Product wanted",
+      "note": "Note",
+      "rep": "Sales rep",
+      "noLeads": "No leads are assigned to you",
+      "lastCall": "Last call",
+      "never": "Not called yet",
+      "callLogged": "Call logged",
+      "callFailed": "Could not log the call",
+      "handed": "Handed over: a deal was opened for the rep",
+      "handFailed": "Could not hand over",
+      "pickRep": "Pick the rep",
+      "pickProduct": "Pick the product (at least one)",
+      "handNote": "Note for the rep (what the client said, best time to call...)",
+      "outcomes": {
+        "no_answer": "No answer",
+        "not_interested": "Not interested",
+        "interested": "Interested",
+        "wrong_data": "Wrong data"
+      },
+      "newLead": "New lead",
+      "name": "Name",
+      "phone": "Phone number",
+      "duplicate": "This number is already registered",
+      "newFailed": "Could not add the lead",
+      "newDone": "Lead added"
     }
   },
   "notifications": {

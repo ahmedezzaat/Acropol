@@ -10,6 +10,7 @@ const { t } = useI18n();
 
 const resourceRoutes: Record<string, string> = {
   crm_leads: "/crm/leads",
+  crm_telesales: "/crm/telesales",
   crm_deals: "/crm/deals",
   crm_quotes: "/crm/quotes",
   crm_offers: "/crm/offers",
@@ -21,7 +22,7 @@ const resourceRoutes: Record<string, string> = {
 };
 
 // leads, deals, contracts, visits; anything else keeps its place after them
-const CRM_MENU_ORDER = ["crm_leads", "crm_deals", "crm_customers", "crm_visits"];
+const CRM_MENU_ORDER = ["crm_telesales", "crm_leads", "crm_deals", "crm_customers", "crm_visits"];
 
 const route = useRoute();
 
