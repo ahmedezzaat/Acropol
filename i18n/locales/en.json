@@ -1745,7 +1745,11 @@
         "sales_close_rate": "Sales: close rate %"
       },
       "noteTele": "Accepted: the rep records a first activity on the handed-over deal or moves it on. Rejected: archived with a «hand-over rejected» reason. Progress: a meeting, visit or offer within 14 days of the hand-over. Numbers start from the day the system went live.",
-      "noteSales": "First contact: from the hand-over to the first call logged on the deal. Deals: those that entered the won stage in the period. Close rate = deals ÷ offers."
+      "noteSales": "First contact: from the hand-over to the first call logged on the deal. Deals: those that entered the won stage in the period. Close rate = deals ÷ offers.",
+      "general": "General targets (everybody)",
+      "targetsFor": "Targets for",
+      "targetsPersonHelp": "A target you type is for this person only. Leave a field empty to use the general one.",
+      "useGeneral": "General: {v}"
     }
   },
   "notifications": {

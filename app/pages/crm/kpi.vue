@@ -15,7 +15,8 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record
 const table = (name: string) => supabase.from(name as never) as unknown as {
   select: (c: string) => Res & { eq: (k: string, v: unknown) => Res };
   upsert: (v: unknown) => Res;
-  insert: (v: Record<string, unknown>) => Res;
+  insert: (v: Record<string, unknown> | Record<string, unknown>[]) => Res;
+  delete: () => { eq: (k: string, v: unknown) => Res };
 };
 
 interface TeleRow {
@@ -69,14 +70,17 @@ const { data, refresh, status } = useAsyncData(
   "kpi-data",
   async () => {
     const args = { p_from: range.value.from.toISOString(), p_to: range.value.to.toISOString() };
-    const [tele, sales, targets] = await Promise.all([
+    const [tele, sales, targets, own] = await Promise.all([
       rpc("kpi_telesales", args),
       rpc("kpi_sales", args),
       table("kpi_targets").select("key, value"),
+      table("kpi_user_targets").select("user_id, key, value"),
     ]);
+    const mine: Record<string, Record<string, number>> = {};
+    for (const r of (own.data ?? []) as { user_id: string; key: string; value: number }[]) (mine[r.user_id] ||= {})[r.key] = Number(r.value);
     const tg: Record<string, number | null> = {};
     for (const r of (targets.data ?? []) as { key: string; value: number | null }[]) tg[r.key] = r.value === null ? null : Number(r.value);
-    return { tele: (tele.data ?? []) as TeleRow[], sales: (sales.data ?? []) as SalesRow[], tg };
+    return { tele: (tele.data ?? []) as TeleRow[], sales: (sales.data ?? []) as SalesRow[], tg, mine };
   },
   { watch: [period] },
 );
@@ -90,10 +94,12 @@ function tone(actual: number | null, target: number | null | undefined, higherIs
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
 const fmt = (n: number | null, suffix = "") => (n === null ? "—" : `${Number.isInteger(n) ? n : n.toFixed(1)}${suffix}`);
 const money = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
-const tgt = (k: string) => data.value?.tg[k] ?? null;
+// a person's own target, else the general one
+const tgtFor = (uid: string, k: string) => data.value?.mine[uid]?.[k] ?? data.value?.tg[k] ?? null;
 
 const teleRows = computed(() =>
   (data.value?.tele ?? []).map((r) => {
+    const tgt = (k: string) => tgtFor(r.user_id, k);
     const perDay = r.calls / workDays.value;
     const accept = pct(r.accepted, r.handoffs);
     const progress = pct(r.progressed, r.accepted);
@@ -111,6 +117,7 @@ const teleRows = computed(() =>
 );
 const salesRows = computed(() =>
   (data.value?.sales ?? []).map((r) => {
+    const tgt = (k: string) => tgtFor(r.user_id, k);
     const within = pct(r.within_target, r.received);
     const close = pct(r.won, r.quotes);
     return {
@@ -127,7 +134,7 @@ const salesRows = computed(() =>
 );
 const toneClass: Record<Tone, string> = { success: "text-success", error: "text-error", neutral: "text-highlighted" };
 
-// --- targets ---
+// --- targets: the general ones, or one person's own ---
 const TARGET_KEYS = [
   "tele_calls_per_day", "tele_handoffs_per_week", "tele_acceptance", "tele_quality", "tele_progression",
   "sales_first_contact_hours", "sales_meetings", "sales_quotes", "sales_deals", "sales_close_rate",
@@ -135,14 +142,48 @@ const TARGET_KEYS = [
 const targetsOpen = ref(false);
 const draft = ref<Record<string, string>>({});
 const saving = ref(false);
+const GENERAL = "__general__";
+const targetFor = ref<string>(GENERAL);
+// people with a row in either table; the keys of their team only
+const peopleItems = computed(() => {
+  const seen = new Map<string, string>();
+  for (const r of [...(data.value?.tele ?? []), ...(data.value?.sales ?? [])]) seen.set(r.user_id, r.full_name);
+  return [{ value: GENERAL, label: t("crm.kpi.general") }, ...[...seen].map(([value, label]) => ({ value, label }))];
+});
+const shownKeys = computed(() => {
+  if (targetFor.value === GENERAL) return TARGET_KEYS;
+  const isTele = (data.value?.tele ?? []).some((r) => r.user_id === targetFor.value);
+  const isSales = (data.value?.sales ?? []).some((r) => r.user_id === targetFor.value);
+  return TARGET_KEYS.filter((k) => (k.startsWith("tele_") && isTele) || (k.startsWith("sales_") && isSales));
+});
+function fillDraft() {
+  const uid = targetFor.value;
+  draft.value = Object.fromEntries(
+    TARGET_KEYS.map((k) => {
+      const v = uid === GENERAL ? (data.value?.tg[k] ?? null) : (data.value?.mine[uid]?.[k] ?? null);
+      return [k, v === null ? "" : String(v)];
+    }),
+  );
+}
+watch(targetFor, fillDraft);
 function openTargets() {
-  draft.value = Object.fromEntries(TARGET_KEYS.map((k) => [k, tgt(k) === null ? "" : String(tgt(k))]));
+  targetFor.value = GENERAL;
+  fillDraft();
   targetsOpen.value = true;
 }
 async function saveTargets() {
   saving.value = true;
-  const rows = TARGET_KEYS.map((k) => ({ key: k, value: draft.value[k] === "" ? null : Number(draft.value[k]), updated_at: new Date().toISOString() }));
-  const { error } = await table("kpi_targets").upsert(rows);
+  let error: { message: string } | null = null;
+  if (targetFor.value === GENERAL) {
+    const rows = TARGET_KEYS.map((k) => ({ key: k, value: draft.value[k] === "" ? null : Number(draft.value[k]), updated_at: new Date().toISOString() }));
+    ({ error } = await table("kpi_targets").upsert(rows));
+  } else {
+    // the person's own targets: what is filled in replaces the general one, an empty field goes back to it
+    const uid = targetFor.value;
+    ({ error } = await table("kpi_user_targets").delete().eq("user_id", uid));
+    const rows = shownKeys.value.filter((k) => draft.value[k] !== "").map((k) => ({ user_id: uid, key: k, value: Number(draft.value[k]) }));
+    if (!error && rows.length) ({ error } = await table("kpi_user_targets").insert(rows));
+  }
   saving.value = false;
   if (error) {
     toast.add({ title: t("crm.kpi.saveFailed"), description: error.message, color: "error" });
@@ -212,7 +253,6 @@ async function saveScore() {
                   <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
                   <th v-for="c in (tab === 'tele' ? teleRows[0] : salesRows[0])!.cells" :key="c.key" class="p-3 text-start">
                     {{ t(`crm.kpi.cols.${c.key}`) }}
-                    <div class="font-normal">{{ t("crm.kpi.target") }}: {{ c.target }}</div>
                   </th>
                   <th v-if="tab === 'tele' && canScore" class="p-3" />
                 </tr>
@@ -222,6 +262,7 @@ async function saveScore() {
                   <td class="p-3 font-medium">{{ row.r.full_name }}</td>
                   <td v-for="c in row.cells" :key="c.key" class="p-3">
                     <div class="text-lg font-semibold" :class="toneClass[c.tone]">{{ c.value }}</div>
+                    <div class="text-xs text-muted">{{ t("crm.kpi.target") }}: {{ c.target }}</div>
                     <div v-if="c.sub" class="text-xs text-muted">{{ c.sub }}</div>
                   </td>
                   <td v-if="tab === 'tele' && canScore" class="p-3">
@@ -236,11 +277,20 @@ async function saveScore() {
         </template>
       </div>
 
-      <UModal v-model:open="targetsOpen" :title="t('crm.kpi.targets')" :description="t('crm.kpi.targetsHelp')">
+      <UModal v-model:open="targetsOpen" :title="t('crm.kpi.targets')" :description="targetFor === GENERAL ? t('crm.kpi.targetsHelp') : t('crm.kpi.targetsPersonHelp')">
         <template #body>
           <div class="space-y-3">
-            <UFormField v-for="k in TARGET_KEYS" :key="k" :label="t(`crm.kpi.targetNames.${k}`)">
-              <UInput v-model="draft[k]" type="number" inputmode="decimal" :placeholder="t('crm.kpi.notSet')" class="w-full" />
+            <UFormField :label="t('crm.kpi.targetsFor')">
+              <USelect v-model="targetFor" :items="peopleItems" class="w-full" />
+            </UFormField>
+            <UFormField v-for="k in shownKeys" :key="k" :label="t(`crm.kpi.targetNames.${k}`)">
+              <UInput
+                v-model="draft[k]"
+                type="number"
+                inputmode="decimal"
+                :placeholder="targetFor === GENERAL ? t('crm.kpi.notSet') : t('crm.kpi.useGeneral', { v: data?.tg[k] ?? '—' })"
+                class="w-full"
+              />
             </UFormField>
           </div>
         </template>
