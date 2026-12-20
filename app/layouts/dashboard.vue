@@ -10,6 +10,7 @@ const { t } = useI18n();
 
 const resourceRoutes: Record<string, string> = {
   crm_leads: "/crm/leads",
+  crm_kpi: "/crm/kpi",
   crm_deals: "/crm/deals",
   crm_quotes: "/crm/quotes",
   crm_offers: "/crm/offers",

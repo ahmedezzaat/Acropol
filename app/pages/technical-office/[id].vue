@@ -10,6 +10,7 @@ useHead({ htmlAttrs: { class: "carbon" } });
 
 const route = useRoute();
 const supabase = useSupabaseClient();
+const user = useSupabaseUser();
 const toast = useToast();
 const { t, locale } = useI18n();
 const { hasPermission } = usePermissions();
@@ -72,6 +73,10 @@ const categoryOf = (i: Item) => (i.product_category_id ? categories.value[i.prod
 const contacts = ref<Record<string, { deal_agent_id: string | null; contact_name: string | null; contact_phone: string | null; contact_company?: string | null; contact_names?: string | null; contact_phones?: string[] | null }>>({});
 // a failed read must not look like an empty board: say what went wrong
 const loadError = ref<string | null>(null);
+// notes written on the cards (migration 0207), by card
+interface Note { id: string; work_item_id: string; body: string; created_by: string | null; created_at: string }
+const notes = ref<Record<string, Note[]>>({});
+const notesOf = (id: string) => notes.value[id] ?? [];
 const loading = ref(true);
 
 async function load() {
@@ -103,9 +108,46 @@ async function load() {
   for (const it of items.value) it.position = posOfId.get(it.id) ?? null;
   const ids = items.value.map((x) => x.id);
   files.value = ids.length ? (((await supabase.from("deal_attachments").select("id, work_item_id, file_name, storage_path, from_work_pipeline_id, kind, uploaded_by, created_at").in("work_item_id", ids)).data ?? []) as FileRow[]) : [];
+  if (ids.length) {
+    // the notes table arrives with its migration: a board still loads without it
+    const { data: nt } = await (supabase.from("work_item_notes" as never) as unknown as {
+      select: (c: string) => { in: (k: string, v: string[]) => { order: (k: string) => PromiseLike<{ data: Note[] | null }> } };
+    }).select("id, work_item_id, body, created_by, created_at").in("work_item_id", ids).order("created_at");
+    const by: Record<string, Note[]> = {};
+    for (const n of nt ?? []) (by[n.work_item_id] ||= []).push(n);
+    notes.value = by;
+  }
   loading.value = false;
 }
 await load();
+
+const newNote = ref("");
+const savingNote = ref(false);
+async function addNote(it: Item) {
+  const body = newNote.value.trim();
+  if (!body) return;
+  savingNote.value = true;
+  const { error } = await (supabase.from("work_item_notes" as never) as unknown as {
+    insert: (v: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
+  }).insert({ work_item_id: it.id, body });
+  savingNote.value = false;
+  if (error) {
+    toast.add({ title: t("crm.work.noteFailed"), description: error.message, color: "error" });
+    return;
+  }
+  newNote.value = "";
+  await load();
+}
+async function removeNote(n: Note) {
+  const { error } = await (supabase.from("work_item_notes" as never) as unknown as {
+    delete: () => { eq: (k: string, v: string) => PromiseLike<{ error: { message: string } | null }> };
+  }).delete().eq("id", n.id);
+  if (error) {
+    toast.add({ title: t("crm.work.noteFailed"), description: error.message, color: "error" });
+    return;
+  }
+  await load();
+}
 watch(pipelineId, load);
 
 useHead({ title: computed(() => pipelineName.value) });
@@ -388,14 +430,14 @@ async function assign(item: Item, v: unknown) {
         <UAlert v-if="loadError" color="error" variant="subtle" icon="i-lucide-triangle-alert" :title="t('crm.work.loadFailed')" :description="loadError" class="mb-4" />
         <p v-else-if="!items.length" class="mb-4 text-sm text-muted">{{ t("crm.work.noItems") }}</p>
         <div class="flex items-start gap-3 overflow-x-auto pb-4">
-          <section v-for="(stage, si) in stages" :key="stage.id" class="w-72 shrink-0 space-y-2">
+          <section v-for="(stage, si) in stages" :key="stage.id" class="w-40 shrink-0 space-y-2">
             <header class="flex items-center justify-between px-1">
               <h3 class="text-sm font-semibold text-highlighted">{{ stage.name }}</h3>
               <KBadge :label="String(shownOf(stage.id).length)" tone="neutral" />
             </header>
             <div class="min-h-24 space-y-2 rounded-[14px] bg-muted p-2 transition" :class="dropTarget?.stageId === stage.id && 'ring-2 ring-primary/40'" @dragover="onColumnDragOver($event, stage.id)" @drop="onDrop">
               <p v-if="!shownOf(stage.id).length" class="px-2 py-4 text-center text-xs text-muted">{{ search.trim() ? t("crm.work.noMatch") : t("crm.work.empty") }}</p>
-              <article v-for="it in shownOf(stage.id)" :key="it.id" class="kords-card cursor-pointer space-y-2 p-3 text-sm transition hover:border-primary"
+              <article v-for="it in shownOf(stage.id)" :key="it.id" class="kords-card cursor-pointer space-y-1 p-1.5 text-[11px] leading-tight transition hover:border-primary"
                 :class="[canEdit && 'cursor-grab active:cursor-grabbing', dragId === it.id && 'opacity-40', dropTarget?.beforeId === it.id && dragId !== it.id && 'border-t-4 border-t-primary']"
                 :draggable="canEdit"
                 @dragstart="onDragStart($event, it)"
@@ -403,41 +445,29 @@ async function assign(item: Item, v: unknown) {
                 @dragover="onCardDragOver($event, stage.id, it)"
                 @drop="onDrop"
                 @click="openId = it.id">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="font-semibold text-highlighted">{{ it.title }}</div>
+                <div class="flex items-start justify-between gap-1">
+                  <div class="truncate font-semibold text-highlighted">{{ it.title }}</div>
                   <KBadge v-if="requestNumbers[it.id]" :label="t('crm.work.requestNumber', { n: requestNumbers[it.id] })" tone="primary" />
                 </div>
-                <p v-if="requestNumbers[it.id] && it.request_note" class="line-clamp-2 text-xs text-toned">{{ it.request_note }}</p>
-                <div class="space-y-1 text-xs text-toned">
-                  <div v-if="contacts[it.id]?.contact_name" class="flex items-center gap-1.5">
-                    <UIcon name="i-lucide-user-round" class="size-3.5 shrink-0 text-muted" />
-                    <span class="min-w-0 truncate font-medium text-highlighted">{{ contacts[it.id]!.contact_company || contacts[it.id]!.contact_name }}</span>
-                    <bdi v-if="contacts[it.id]!.contact_phone" dir="ltr" class="ms-auto shrink-0 text-muted">{{ contacts[it.id]!.contact_phone }}</bdi>
-                  </div>
-                  <div v-if="categoryOf(it)" class="flex items-center gap-1.5">
-                    <UIcon name="i-lucide-tags" class="size-3.5 shrink-0 text-muted" />
-                    <span class="truncate">{{ categoryOf(it) }}</span>
-                  </div>
-                  <div v-if="contacts[it.id] && personName(contacts[it.id]!.deal_agent_id)" class="flex items-center gap-1.5">
-                    <UIcon name="i-lucide-briefcase" class="size-3.5 shrink-0 text-muted" />
-                    <span class="text-muted">{{ t("crm.work.dealAgent") }}:</span>
-                    <span class="truncate">{{ personName(contacts[it.id]!.deal_agent_id) }}</span>
-                  </div>
+                <div v-if="contacts[it.id]?.contact_name" class="truncate font-medium text-toned">
+                  {{ contacts[it.id]!.contact_company || contacts[it.id]!.contact_name }}
                 </div>
-                <div v-if="it.deadline" class="flex items-center gap-1.5 text-xs" :class="overdue(it) ? 'font-semibold text-error' : 'text-muted'">
-                  <UIcon name="i-lucide-calendar-clock" class="size-3.5" />{{ formatDMYTime(it.deadline, locale) }}
+                <div v-if="it.deadline" class="flex items-center gap-1" :class="overdue(it) ? 'font-semibold text-error' : 'text-muted'">
+                  <UIcon name="i-lucide-calendar-clock" class="size-3 shrink-0" />
+                  <span class="truncate">{{ formatDMY(it.deadline) }}</span>
                   <KBadge v-if="overdue(it)" :label="t('crm.work.overdue')" tone="error" />
                 </div>
-                <div class="flex items-center justify-between gap-2 text-xs text-muted">
-                  <span class="flex items-center gap-1"><UIcon name="i-lucide-clock" class="size-3.5" />{{ t("crm.work.daysIn", { n: daysIn(it) }) }}</span>
-                  <span class="flex items-center gap-2">
-                    <span v-if="filesOf(it.id).length" class="flex items-center gap-0.5"><UIcon name="i-lucide-paperclip" class="size-3.5" />{{ filesOf(it.id).length }}</span>
-                    <span class="truncate">{{ personName(it.assigned_to) || t("crm.work.unassigned") }}</span>
+                <div class="flex items-center justify-between gap-1 text-muted">
+                  <span class="flex items-center gap-0.5"><UIcon name="i-lucide-clock" class="size-3" />{{ daysIn(it) }}</span>
+                  <span class="flex items-center gap-1.5">
+                    <span v-if="notesOf(it.id).length" class="flex items-center gap-0.5"><UIcon name="i-lucide-message-square-text" class="size-3" />{{ notesOf(it.id).length }}</span>
+                    <span v-if="filesOf(it.id).length" class="flex items-center gap-0.5"><UIcon name="i-lucide-paperclip" class="size-3" />{{ filesOf(it.id).length }}</span>
                   </span>
                 </div>
-                <div v-if="canEdit" class="flex items-center justify-between gap-2">
-                  <UButton icon="i-lucide-chevron-right" color="neutral" variant="soft" size="sm" :disabled="si === 0" :aria-label="t('crm.work.back')" class="rtl:rotate-0 ltr:rotate-180" @click.stop="step(it, -1)" />
-                  <UButton icon="i-lucide-chevron-left" color="primary" variant="soft" size="sm" :disabled="si === stages.length - 1" :aria-label="t('crm.work.forward')" class="rtl:rotate-0 ltr:rotate-180" @click.stop="step(it, 1)" />
+                <div class="truncate text-muted">{{ personName(it.assigned_to) || t("crm.work.unassigned") }}</div>
+                <div v-if="canEdit" class="flex items-center justify-between gap-1">
+                  <UButton icon="i-lucide-chevron-right" color="neutral" variant="soft" size="xs" :disabled="si === 0" :aria-label="t('crm.work.back')" class="rtl:rotate-0 ltr:rotate-180" @click.stop="step(it, -1)" />
+                  <UButton icon="i-lucide-chevron-left" color="primary" variant="soft" size="xs" :disabled="si === stages.length - 1" :aria-label="t('crm.work.forward')" class="rtl:rotate-0 ltr:rotate-180" @click.stop="step(it, 1)" />
                 </div>
               </article>
             </div>
@@ -520,6 +550,25 @@ async function assign(item: Item, v: unknown) {
             @download="(f: { id: string }) => downloadFile(files.find((x) => x.id === f.id)!)"
             @remove="(f: { id: string }) => askRemoveFile(files.find((x) => x.id === f.id)!)"
           />
+        </section>
+
+        <!-- Notes: anyone who can open the board may write one -->
+        <section class="space-y-3 rounded-[14px] border border-default p-3">
+          <p class="flex items-center gap-1.5 text-xs font-semibold text-toned"><UIcon name="i-lucide-message-square-text" class="size-3.5" />{{ t("crm.work.notes") }}</p>
+          <p v-if="!notesOf(selected.id).length" class="text-xs text-muted">{{ t("crm.work.noNotes") }}</p>
+          <ul v-else class="space-y-2">
+            <li v-for="n in notesOf(selected.id)" :key="n.id" class="flex items-start gap-2 rounded-[10px] bg-muted p-2">
+              <div class="min-w-0 flex-1">
+                <p class="whitespace-pre-line text-toned">{{ n.body }}</p>
+                <p class="mt-1 text-[11px] text-muted">{{ personName(n.created_by) ?? "—" }} · {{ formatDMYTime(n.created_at, locale) }}</p>
+              </div>
+              <UButton v-if="n.created_by === (user?.id ?? user?.sub) || canEdit" icon="i-lucide-trash" color="neutral" variant="ghost" size="xs" @click="removeNote(n)" />
+            </li>
+          </ul>
+          <div class="flex items-start gap-2">
+            <UTextarea v-model="newNote" :rows="2" autoresize :placeholder="t('crm.work.notePlaceholder')" class="flex-1" />
+            <UButton icon="i-lucide-send" :loading="savingNote" :disabled="!newNote.trim()" :aria-label="t('crm.work.addNote')" @click="addNote(selected!)" />
+          </div>
         </section>
 
         <!-- The technical office's side: the quote and its own files -->

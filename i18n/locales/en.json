@@ -431,6 +431,7 @@
     "crm_deals": {
       "label": "Deals",
       "actions": {
+        "view": "View deals only (read only)",
         "create": "Create",
         "edit": "Edit",
         "delete": "Delete",
@@ -455,6 +456,7 @@
     "crm_quotes": {
       "label": "Quotes",
       "actions": {
+        "view": "View quotes only (read only)",
         "create": "Create",
         "edit": "Edit",
         "delete": "Delete"
@@ -463,6 +465,7 @@
     "crm_customers": {
       "label": "Contracts and customers",
       "actions": {
+        "view": "View contracts only (read only)",
         "create": "Create",
         "edit": "Edit",
         "delete": "Delete",
@@ -474,6 +477,7 @@
     "crm_visits": {
       "label": "Trips & inspections",
       "actions": {
+        "view": "View field trips and inspections only (read only)",
         "create": "Request",
         "edit": "Edit own requests",
         "approve": "Final approval",
@@ -483,6 +487,7 @@
     "cs_customers": {
       "label": "Customers",
       "actions": {
+        "view": "View customers only (read only)",
         "create": "Create",
         "edit": "Edit (incl. products & progress)",
         "delete": "Delete",
@@ -511,6 +516,7 @@
     "cs_spare_parts": {
       "label": "Spare parts",
       "actions": {
+        "view": "View spare parts only (read only)",
         "create": "Add spare parts",
         "edit": "Edit spare parts",
         "delete": "Delete spare parts"
@@ -553,6 +559,14 @@
       "actions": {
         "handoff": "Hand leads over to sales",
         "view_all": "See everyone's calls and handovers"
+      }
+    },
+    "crm_kpi": {
+      "label": "KPIs",
+      "actions": {
+        "view": "See my KPIs (and my team's, for a team leader)",
+        "view_all": "See everybody's KPIs",
+        "manage": "Edit the targets and score anyone's calls"
       }
     }
   },
@@ -1623,7 +1637,12 @@
       "files": "Files",
       "requestedBy": "Requested by {name}",
       "addFiles": "Attach files",
-      "uploadFailed": "Could not upload the file"
+      "uploadFailed": "Could not upload the file",
+      "notes": "Notes",
+      "noNotes": "No notes yet",
+      "notePlaceholder": "Write a note...",
+      "addNote": "Add note",
+      "noteFailed": "Could not save the note"
     },
     "telesales": {
       "title": "Tele-sales",
@@ -1674,6 +1693,59 @@
       "when": "When",
       "nextOptional": "Next activity (optional)",
       "noNext": "None"
+    },
+    "kpi": {
+      "title": "KPIs",
+      "tele": "Tele-sales",
+      "sales": "Sales",
+      "person": "Employee",
+      "target": "Target",
+      "targets": "Targets",
+      "targetsHelp": "Leave a field empty for a target that is not set yet.",
+      "notSet": "Not set",
+      "empty": "No data in this period",
+      "hours": "h",
+      "saveFailed": "Could not save",
+      "addScore": "Score a call",
+      "score": "Score out of 100",
+      "scoreSaved": "Score saved",
+      "callsTotal": "{n} calls in all",
+      "acceptSub": "accepted {a} · rejected {rj} · pending {p}",
+      "qualitySub": "{n} scores",
+      "progressSub": "{a} of {b}",
+      "firstSub": "{w}% within 2 hours of {n}",
+      "periods": {
+        "thisWeek": "This week",
+        "lastWeek": "Last week",
+        "thisMonth": "This month",
+        "lastMonth": "Last month"
+      },
+      "cols": {
+        "calls": "Calls per day",
+        "handoffs": "Leads handed over",
+        "acceptance": "Acceptance rate",
+        "quality": "Call quality",
+        "progression": "Progress in 14 days",
+        "firstContact": "First-contact speed",
+        "meetings": "Meetings & visits",
+        "quotes": "Offers",
+        "deals": "Deals",
+        "closeRate": "Close rate"
+      },
+      "targetNames": {
+        "tele_calls_per_day": "Tele-sales: calls per day",
+        "tele_handoffs_per_week": "Tele-sales: hand-overs per week",
+        "tele_acceptance": "Tele-sales: acceptance rate %",
+        "tele_quality": "Tele-sales: call quality out of 100",
+        "tele_progression": "Tele-sales: progress in 14 days %",
+        "sales_first_contact_hours": "Sales: first-contact speed (hours)",
+        "sales_meetings": "Sales: meetings & visits",
+        "sales_quotes": "Sales: offers",
+        "sales_deals": "Sales: deals",
+        "sales_close_rate": "Sales: close rate %"
+      },
+      "noteTele": "Accepted: the rep records a first activity on the handed-over deal or moves it on. Rejected: archived with a «hand-over rejected» reason. Progress: a meeting, visit or offer within 14 days of the hand-over. Numbers start from the day the system went live.",
+      "noteSales": "First contact: from the hand-over to the first call logged on the deal. Deals: those that entered the won stage in the period. Close rate = deals ÷ offers."
     }
   },
   "notifications": {

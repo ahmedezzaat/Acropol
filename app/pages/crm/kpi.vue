@@ -1,0 +1,267 @@
+<script setup lang="ts">
+definePageMeta({ layout: "dashboard", crmPermission: { module: "crm_kpi", action: "view" } });
+useHead({ htmlAttrs: { class: "carbon" } });
+
+const supabase = useSupabaseClient();
+const toast = useToast();
+const me = useSupabaseUser();
+const { t } = useI18n();
+const { hasPermission } = usePermissions();
+const canManage = computed(() => hasPermission("crm_kpi", "manage"));
+
+// the functions and tables of migration 0206 are not in the generated types
+type Res = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Res;
+const table = (name: string) => supabase.from(name as never) as unknown as {
+  select: (c: string) => Res & { eq: (k: string, v: unknown) => Res };
+  upsert: (v: unknown) => Res;
+  insert: (v: Record<string, unknown>) => Res;
+};
+
+interface TeleRow {
+  user_id: string; full_name: string; calls: number; handoffs: number; accepted: number;
+  rejected: number; pending: number; progressed: number; quality_avg: number | null; quality_n: number;
+}
+interface SalesRow {
+  user_id: string; full_name: string; received: number; contacted: number; within_target: number;
+  avg_hours: number | null; meetings: number; quotes: number; won: number; won_value: number;
+}
+
+const tab = ref<"tele" | "sales">("tele");
+const period = ref("thisWeek");
+watch(tab, (v) => (period.value = v === "tele" ? "thisWeek" : "thisMonth"));
+
+// the week starts on Saturday
+function startOfWeek(d: Date) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 1) % 7));
+  return x;
+}
+const range = computed(() => {
+  const now = new Date();
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d: Date, n: number) => {
+    const x = new Date(d);
+    x.setDate(x.getDate() + n);
+    return x;
+  };
+  const w = startOfWeek(now);
+  switch (period.value) {
+    case "lastWeek": return { from: addDays(w, -7), to: w };
+    case "lastMonth": return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 1) };
+    case "thisMonth": return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: addDays(day(now), 1) };
+    default: return { from: w, to: addDays(day(now), 1) };
+  }
+});
+const periodItems = computed(() =>
+  ["thisWeek", "lastWeek", "thisMonth", "lastMonth"].map((v) => ({ value: v, label: t(`crm.kpi.periods.${v}`) })),
+);
+// working days (everything but Friday) up to today, and the length of the period in weeks
+const workDays = computed(() => {
+  let n = 0;
+  const end = Math.min(range.value.to.getTime(), Date.now());
+  for (let d = new Date(range.value.from); d.getTime() < end; d.setDate(d.getDate() + 1)) if (d.getDay() !== 5) n++;
+  return Math.max(n, 1);
+});
+const weeks = computed(() => Math.max((Math.min(range.value.to.getTime(), Date.now()) - range.value.from.getTime()) / (7 * 86400000), 1 / 7));
+
+const { data, refresh, status } = useAsyncData(
+  "kpi-data",
+  async () => {
+    const args = { p_from: range.value.from.toISOString(), p_to: range.value.to.toISOString() };
+    const [tele, sales, targets] = await Promise.all([
+      rpc("kpi_telesales", args),
+      rpc("kpi_sales", args),
+      table("kpi_targets").select("key, value"),
+    ]);
+    const tg: Record<string, number | null> = {};
+    for (const r of (targets.data ?? []) as { key: string; value: number | null }[]) tg[r.key] = r.value === null ? null : Number(r.value);
+    return { tele: (tele.data ?? []) as TeleRow[], sales: (sales.data ?? []) as SalesRow[], tg };
+  },
+  { watch: [period] },
+);
+
+type Tone = "success" | "error" | "neutral";
+// higherIsBetter: reaching the target is green; otherwise at or under it is green
+function tone(actual: number | null, target: number | null | undefined, higherIsBetter = true): Tone {
+  if (actual === null || target === null || target === undefined) return "neutral";
+  return (higherIsBetter ? actual >= target : actual <= target) ? "success" : "error";
+}
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
+const fmt = (n: number | null, suffix = "") => (n === null ? "—" : `${Number.isInteger(n) ? n : n.toFixed(1)}${suffix}`);
+const money = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
+const tgt = (k: string) => data.value?.tg[k] ?? null;
+
+const teleRows = computed(() =>
+  (data.value?.tele ?? []).map((r) => {
+    const perDay = r.calls / workDays.value;
+    const accept = pct(r.accepted, r.handoffs);
+    const progress = pct(r.progressed, r.accepted);
+    return {
+      r,
+      cells: [
+        { key: "calls", value: fmt(Math.round(perDay * 10) / 10), target: fmt(tgt("tele_calls_per_day")), tone: tone(perDay, tgt("tele_calls_per_day")), sub: t("crm.kpi.callsTotal", { n: r.calls }) },
+        { key: "handoffs", value: fmt(r.handoffs), target: tgt("tele_handoffs_per_week") === null ? "—" : fmt(Math.round(tgt("tele_handoffs_per_week")! * weeks.value * 10) / 10), tone: tone(r.handoffs, tgt("tele_handoffs_per_week") === null ? null : tgt("tele_handoffs_per_week")! * weeks.value), sub: "" },
+        { key: "acceptance", value: fmt(accept, "%"), target: fmt(tgt("tele_acceptance"), "%"), tone: tone(accept, tgt("tele_acceptance")), sub: t("crm.kpi.acceptSub", { a: r.accepted, rj: r.rejected, p: r.pending }) },
+        { key: "quality", value: fmt(r.quality_avg), target: fmt(tgt("tele_quality")), tone: tone(r.quality_avg, tgt("tele_quality")), sub: t("crm.kpi.qualitySub", { n: r.quality_n }) },
+        { key: "progression", value: fmt(progress, "%"), target: fmt(tgt("tele_progression"), "%"), tone: tone(progress, tgt("tele_progression")), sub: t("crm.kpi.progressSub", { a: r.progressed, b: r.accepted }) },
+      ],
+    };
+  }),
+);
+const salesRows = computed(() =>
+  (data.value?.sales ?? []).map((r) => {
+    const within = pct(r.within_target, r.received);
+    const close = pct(r.won, r.quotes);
+    return {
+      r,
+      cells: [
+        { key: "firstContact", value: r.avg_hours === null ? "—" : `${fmt(Number(r.avg_hours))} ${t("crm.kpi.hours")}`, target: `${fmt(tgt("sales_first_contact_hours"))} ${t("crm.kpi.hours")}`, tone: tone(r.avg_hours === null ? null : Number(r.avg_hours), tgt("sales_first_contact_hours"), false), sub: t("crm.kpi.firstSub", { w: within ?? 0, n: r.received }) },
+        { key: "meetings", value: fmt(r.meetings), target: fmt(tgt("sales_meetings")), tone: tone(r.meetings, tgt("sales_meetings")), sub: "" },
+        { key: "quotes", value: fmt(r.quotes), target: fmt(tgt("sales_quotes")), tone: tone(r.quotes, tgt("sales_quotes")), sub: "" },
+        { key: "deals", value: fmt(r.won), target: fmt(tgt("sales_deals")), tone: tone(r.won, tgt("sales_deals")), sub: r.won ? money(Number(r.won_value)) : "" },
+        { key: "closeRate", value: fmt(close, "%"), target: fmt(tgt("sales_close_rate"), "%"), tone: tone(close, tgt("sales_close_rate")), sub: "" },
+      ],
+    };
+  }),
+);
+const toneClass: Record<Tone, string> = { success: "text-success", error: "text-error", neutral: "text-highlighted" };
+
+// --- targets ---
+const TARGET_KEYS = [
+  "tele_calls_per_day", "tele_handoffs_per_week", "tele_acceptance", "tele_quality", "tele_progression",
+  "sales_first_contact_hours", "sales_meetings", "sales_quotes", "sales_deals", "sales_close_rate",
+];
+const targetsOpen = ref(false);
+const draft = ref<Record<string, string>>({});
+const saving = ref(false);
+function openTargets() {
+  draft.value = Object.fromEntries(TARGET_KEYS.map((k) => [k, tgt(k) === null ? "" : String(tgt(k))]));
+  targetsOpen.value = true;
+}
+async function saveTargets() {
+  saving.value = true;
+  const rows = TARGET_KEYS.map((k) => ({ key: k, value: draft.value[k] === "" ? null : Number(draft.value[k]), updated_at: new Date().toISOString() }));
+  const { error } = await table("kpi_targets").upsert(rows);
+  saving.value = false;
+  if (error) {
+    toast.add({ title: t("crm.kpi.saveFailed"), description: error.message, color: "error" });
+    return;
+  }
+  targetsOpen.value = false;
+  refresh();
+}
+
+// --- a quality score for a sampled call ---
+const { data: ledTeams } = useAsyncData("kpi-led-teams", async () => {
+  const { data: rows } = await supabase.from("teams").select("id").eq("leader_id", (me.value?.id ?? me.value?.sub) as string);
+  return rows?.length ?? 0;
+});
+const canScore = computed(() => canManage.value || (ledTeams.value ?? 0) > 0);
+const scoreOpen = ref(false);
+const scoreUser = ref<{ id: string; name: string } | null>(null);
+const scoreValue = ref<number | null>(null);
+const scoreNote = ref("");
+function openScore(r: TeleRow) {
+  scoreUser.value = { id: r.user_id, name: r.full_name };
+  scoreValue.value = null;
+  scoreNote.value = "";
+  scoreOpen.value = true;
+}
+async function saveScore() {
+  if (!scoreUser.value || scoreValue.value === null) return;
+  saving.value = true;
+  const { error } = await table("kpi_call_scores").insert({ user_id: scoreUser.value.id, score: scoreValue.value, note: scoreNote.value.trim() || null });
+  saving.value = false;
+  if (error) {
+    toast.add({ title: t("crm.kpi.saveFailed"), description: error.message, color: "error" });
+    return;
+  }
+  toast.add({ title: t("crm.kpi.scoreSaved"), color: "success" });
+  scoreOpen.value = false;
+  refresh();
+}
+</script>
+
+<template>
+  <UDashboardPanel>
+    <template #header>
+      <UDashboardNavbar :title="t('crm.kpi.title')">
+        <template #leading><UDashboardSidebarCollapse /></template>
+        <template #right>
+          <UButton v-if="canManage" icon="i-lucide-target" color="neutral" variant="outline" :label="t('crm.kpi.targets')" @click="openTargets" />
+        </template>
+      </UDashboardNavbar>
+    </template>
+    <template #body>
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele' }, { label: t('crm.kpi.sales'), value: 'sales' }]" :content="false" />
+          <USelect v-model="period" :items="periodItems" class="w-44" />
+        </div>
+
+        <div v-if="status === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
+
+        <template v-else>
+          <p v-if="tab === 'tele' ? !teleRows.length : !salesRows.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
+
+          <div v-else class="overflow-x-auto rounded-lg border border-default">
+            <table class="w-full min-w-[720px] text-sm">
+              <thead class="bg-elevated/60 text-start text-xs text-muted">
+                <tr>
+                  <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
+                  <th v-for="c in (tab === 'tele' ? teleRows[0] : salesRows[0])!.cells" :key="c.key" class="p-3 text-start">
+                    {{ t(`crm.kpi.cols.${c.key}`) }}
+                    <div class="font-normal">{{ t("crm.kpi.target") }}: {{ c.target }}</div>
+                  </th>
+                  <th v-if="tab === 'tele' && canScore" class="p-3" />
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-default">
+                <tr v-for="row in tab === 'tele' ? teleRows : salesRows" :key="row.r.user_id">
+                  <td class="p-3 font-medium">{{ row.r.full_name }}</td>
+                  <td v-for="c in row.cells" :key="c.key" class="p-3">
+                    <div class="text-lg font-semibold" :class="toneClass[c.tone]">{{ c.value }}</div>
+                    <div v-if="c.sub" class="text-xs text-muted">{{ c.sub }}</div>
+                  </td>
+                  <td v-if="tab === 'tele' && canScore" class="p-3">
+                    <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-clipboard-check" :label="t('crm.kpi.addScore')" @click="openScore(row.r as TeleRow)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="text-xs text-muted">{{ t(tab === "tele" ? "crm.kpi.noteTele" : "crm.kpi.noteSales") }}</p>
+        </template>
+      </div>
+
+      <UModal v-model:open="targetsOpen" :title="t('crm.kpi.targets')" :description="t('crm.kpi.targetsHelp')">
+        <template #body>
+          <div class="space-y-3">
+            <UFormField v-for="k in TARGET_KEYS" :key="k" :label="t(`crm.kpi.targetNames.${k}`)">
+              <UInput v-model="draft[k]" type="number" inputmode="decimal" :placeholder="t('crm.kpi.notSet')" class="w-full" />
+            </UFormField>
+          </div>
+        </template>
+        <template #footer><UButton :label="t('common.save')" :loading="saving" @click="saveTargets" /></template>
+      </UModal>
+
+      <UModal v-model:open="scoreOpen" :title="t('crm.kpi.addScore')" :description="scoreUser?.name">
+        <template #body>
+          <div class="space-y-4">
+            <UFormField :label="t('crm.kpi.score')" required>
+              <UInput v-model="scoreValue" type="number" min="0" max="100" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('crm.telesales.note')">
+              <UTextarea v-model="scoreNote" class="w-full" />
+            </UFormField>
+          </div>
+        </template>
+        <template #footer>
+          <UButton :label="t('common.save')" :loading="saving" :disabled="scoreValue === null || scoreValue < 0 || scoreValue > 100" @click="saveScore" />
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
+</template>

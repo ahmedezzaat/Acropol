@@ -35,6 +35,12 @@ function crud(resourceKey: string): ModuleActionDef[] {
   ];
 }
 
+// Read only: the resource can be looked at (the records the role may see) but nothing can be created,
+// changed or deleted. Reading needs no more than any permission on the resource, so this is the smallest one.
+function readOnly(resourceKey: string): ModuleActionDef {
+  return { key: "view", labelKey: `resources.${resourceKey}.actions.view` };
+}
+
 // The pages of Settings. Each one is its own permission (action) on the
 // "settings" resource, so a role can be allowed to manage some of them without
 // being an administrator. Order here is the order they show in the menu.
@@ -112,15 +118,26 @@ export const MODULES: ModuleDef[] = [
         ],
       },
       {
+        // KPIs: yourself, your team (team leaders) or everybody (view all); "manage" sets the targets.
+        key: "crm_kpi",
+        labelKey: "resources.crm_kpi.label",
+        actions: [
+          { key: "view", labelKey: "resources.crm_kpi.actions.view" },
+          { key: "view_all", labelKey: "resources.crm_kpi.actions.view_all" },
+          { key: "manage", labelKey: "resources.crm_kpi.actions.manage" },
+        ],
+      },
+      {
         key: "crm_deals",
         labelKey: "resources.crm_deals.label",
         actions: [
+          readOnly("crm_deals"),
           ...crud("crm_deals"),
           { key: "assign", labelKey: "resources.crm_deals.actions.assign" },
           { key: "view_all", labelKey: "resources.crm_deals.actions.view_all" },
         ],
       },
-      { key: "crm_quotes", labelKey: "resources.crm_quotes.label", actions: crud("crm_quotes") },
+      { key: "crm_quotes", labelKey: "resources.crm_quotes.label", actions: [readOnly("crm_quotes"), ...crud("crm_quotes")] },
       {
         // Price offers (On-Grid Solar PV): each person sees their own, a team leader the team's, "view all" all.
         key: "crm_offers",
@@ -144,6 +161,7 @@ export const MODULES: ModuleDef[] = [
         key: "crm_visits",
         labelKey: "resources.crm_visits.label",
         actions: [
+          readOnly("crm_visits"),
           { key: "create", labelKey: "resources.crm_visits.actions.create" },
           { key: "edit", labelKey: "resources.crm_visits.actions.edit" },
           { key: "approve", labelKey: "resources.crm_visits.actions.approve" },
@@ -165,6 +183,7 @@ export const MODULES: ModuleDef[] = [
         key: "crm_customers",
         labelKey: "resources.crm_customers.label",
         actions: [
+          readOnly("crm_customers"),
           ...crud("crm_customers"),
           { key: "assign", labelKey: "resources.crm_customers.actions.assign" },
           // Push a customer to Customer Service: fill the gaps, assign an agent, add products.
@@ -230,6 +249,7 @@ export const MODULES: ModuleDef[] = [
         key: "cs_customers",
         labelKey: "resources.cs_customers.label",
         actions: [
+          readOnly("cs_customers"),
           ...crud("cs_customers"),
           // Give a customer to a Customer Service agent.
           { key: "assign", labelKey: "resources.cs_customers.actions.assign" },
@@ -263,7 +283,7 @@ export const MODULES: ModuleDef[] = [
         // The parts of each product category, with their price.
         key: "cs_spare_parts",
         labelKey: "resources.cs_spare_parts.label",
-        actions: crud("cs_spare_parts"),
+        actions: [readOnly("cs_spare_parts"), ...crud("cs_spare_parts")],
       },
       {
         // What a maintenance visit costs in each area.
