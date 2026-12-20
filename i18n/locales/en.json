@@ -1701,7 +1701,7 @@
       "person": "Employee",
       "target": "Target",
       "targets": "Targets",
-      "targetsHelp": "Leave a field empty for a target that is not set yet.",
+      "targetsHelp": "The count targets (calls, hand-overs, meetings, offers, deals) are for a whole quarter. Leave a field empty for a target that is not set yet.",
       "notSet": "Not set",
       "empty": "No data in this period",
       "hours": "h",
@@ -1715,13 +1715,15 @@
       "progressSub": "{a} of {b}",
       "firstSub": "{w}% within 2 hours of {n}",
       "periods": {
-        "thisWeek": "This week",
-        "lastWeek": "Last week",
+        "thisQuarter": "This quarter",
+        "lastQuarter": "Last quarter",
         "thisMonth": "This month",
-        "lastMonth": "Last month"
+        "lastMonth": "Last month",
+        "thisWeek": "This week",
+        "lastWeek": "Last week"
       },
       "cols": {
-        "calls": "Calls per day",
+        "calls": "Calls",
         "handoffs": "Leads handed over",
         "acceptance": "Acceptance rate",
         "quality": "Call quality",
@@ -1733,15 +1735,15 @@
         "closeRate": "Close rate"
       },
       "targetNames": {
-        "tele_calls_per_day": "Tele-sales: calls per day",
-        "tele_handoffs_per_week": "Tele-sales: hand-overs per week",
+        "tele_calls": "Tele-sales: calls per quarter",
+        "tele_handoffs": "Tele-sales: hand-overs per quarter",
         "tele_acceptance": "Tele-sales: acceptance rate %",
         "tele_quality": "Tele-sales: call quality out of 100",
         "tele_progression": "Tele-sales: progress in 14 days %",
         "sales_first_contact_hours": "Sales: first-contact speed (hours)",
-        "sales_meetings": "Sales: meetings & visits",
-        "sales_quotes": "Sales: offers",
-        "sales_deals": "Sales: deals",
+        "sales_meetings": "Sales: meetings & visits per quarter",
+        "sales_quotes": "Sales: offers per quarter",
+        "sales_deals": "Sales: deals per quarter",
         "sales_close_rate": "Sales: close rate %"
       },
       "noteTele": "Accepted: the rep records a first activity on the handed-over deal or moves it on. Rejected: archived with a «hand-over rejected» reason. Progress: a meeting, visit or offer within 14 days of the hand-over. Numbers start from the day the system went live.",
@@ -1749,7 +1751,13 @@
       "general": "General targets (everybody)",
       "targetsFor": "Targets for",
       "targetsPersonHelp": "A target you type is for this person only. Leave a field empty to use the general one.",
-      "useGeneral": "General: {v}"
+      "useGeneral": "General: {v}",
+      "units": {
+        "total": "Total",
+        "day": "Daily average",
+        "week": "Weekly average",
+        "month": "Monthly average"
+      }
     }
   },
   "notifications": {

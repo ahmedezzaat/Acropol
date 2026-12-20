@@ -29,8 +29,10 @@ interface SalesRow {
 }
 
 const tab = ref<"tele" | "sales">("tele");
-const period = ref("thisWeek");
-watch(tab, (v) => (period.value = v === "tele" ? "thisWeek" : "thisMonth"));
+// the KPIs are quarterly: the quarter is the default, the shorter periods are for a closer look
+const period = ref("thisQuarter");
+// how the count KPIs are shown: the total of the period, or its average per day / week / month
+const unit = ref<"total" | "day" | "week" | "month">("total");
 
 // the week starts on Saturday
 function startOfWeek(d: Date) {
@@ -38,6 +40,7 @@ function startOfWeek(d: Date) {
   x.setDate(x.getDate() - ((x.getDay() + 1) % 7));
   return x;
 }
+const DAY = 86400000;
 const range = computed(() => {
   const now = new Date();
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -47,24 +50,44 @@ const range = computed(() => {
     return x;
   };
   const w = startOfWeek(now);
+  const q = Math.floor(now.getMonth() / 3) * 3;
   switch (period.value) {
-    case "lastWeek": return { from: addDays(w, -7), to: w };
-    case "lastMonth": return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 1) };
+    case "lastQuarter": return { from: new Date(now.getFullYear(), q - 3, 1), to: new Date(now.getFullYear(), q, 1) };
     case "thisMonth": return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: addDays(day(now), 1) };
-    default: return { from: w, to: addDays(day(now), 1) };
+    case "lastMonth": return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 1) };
+    case "thisWeek": return { from: w, to: addDays(day(now), 1) };
+    case "lastWeek": return { from: addDays(w, -7), to: w };
+    default: return { from: new Date(now.getFullYear(), q, 1), to: new Date(now.getFullYear(), q + 3, 1) };
   }
 });
 const periodItems = computed(() =>
-  ["thisWeek", "lastWeek", "thisMonth", "lastMonth"].map((v) => ({ value: v, label: t(`crm.kpi.periods.${v}`) })),
+  ["thisQuarter", "lastQuarter", "thisMonth", "lastMonth", "thisWeek", "lastWeek"].map((v) => ({ value: v, label: t(`crm.kpi.periods.${v}`) })),
 );
-// working days (everything but Friday) up to today, and the length of the period in weeks
-const workDays = computed(() => {
-  let n = 0;
-  const end = Math.min(range.value.to.getTime(), Date.now());
-  for (let d = new Date(range.value.from); d.getTime() < end; d.setDate(d.getDate() + 1)) if (d.getDay() !== 5) n++;
-  return Math.max(n, 1);
+const unitItems = computed(() => ["total", "day", "week", "month"].map((v) => ({ value: v, label: t(`crm.kpi.units.${v}`) })));
+
+// the quarter the period sits in (the count targets are for a whole quarter)
+const quarter = computed(() => {
+  const f = range.value.from;
+  const from = new Date(f.getFullYear(), Math.floor(f.getMonth() / 3) * 3, 1);
+  return { from, to: new Date(from.getFullYear(), from.getMonth() + 3, 1) };
 });
-const weeks = computed(() => Math.max((Math.min(range.value.to.getTime(), Date.now()) - range.value.from.getTime()) / (7 * 86400000), 1 / 7));
+function workDaysBetween(from: Date, to: Date) {
+  let n = 0;
+  for (const d = new Date(from); d.getTime() < to.getTime(); d.setDate(d.getDate() + 1)) if (d.getDay() !== 5) n++;
+  return n;
+}
+// elapsed part of the period (up to now), and the whole quarter, in each unit
+const elapsedEnd = computed(() => new Date(Math.min(range.value.to.getTime(), Date.now())));
+const elapsedUnits = computed(() => {
+  const days = Math.max((elapsedEnd.value.getTime() - range.value.from.getTime()) / DAY, 1);
+  return { day: Math.max(workDaysBetween(range.value.from, elapsedEnd.value), 1), week: Math.max(days / 7, 1 / 7), month: Math.max(days / 30.44, 1 / 30.44) };
+});
+const quarterUnits = computed(() => {
+  const days = (quarter.value.to.getTime() - quarter.value.from.getTime()) / DAY;
+  return { day: workDaysBetween(quarter.value.from, quarter.value.to), week: days / 7, month: 3 };
+});
+// the share of the quarter's target that belongs to the period: all of it for a quarter
+const periodShare = computed(() => Math.min((range.value.to.getTime() - range.value.from.getTime()) / (quarter.value.to.getTime() - quarter.value.from.getTime()), 1));
 
 const { data, refresh, status } = useAsyncData(
   "kpi-data",
@@ -97,17 +120,29 @@ const money = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
 // a person's own target, else the general one
 const tgtFor = (uid: string, k: string) => data.value?.mine[uid]?.[k] ?? data.value?.tg[k] ?? null;
 
+// a count KPI: the total of the period against its share of the quarter's target, or the average per unit
+function countCell(uid: string, key: string, targetKey: string, actual: number, sub = "") {
+  const quarterTarget = tgtFor(uid, targetKey);
+  if (unit.value === "total") {
+    const target = quarterTarget === null ? null : Math.round(quarterTarget * periodShare.value * 10) / 10;
+    return { key, value: fmt(actual), target: fmt(target), tone: tone(actual, target), sub };
+  }
+  const u = unit.value;
+  const avg = Math.round((actual / elapsedUnits.value[u]) * 10) / 10;
+  const targetAvg = quarterTarget === null ? null : Math.round((quarterTarget / quarterUnits.value[u]) * 10) / 10;
+  return { key, value: fmt(avg), target: fmt(targetAvg), tone: tone(avg, targetAvg), sub };
+}
+
 const teleRows = computed(() =>
   (data.value?.tele ?? []).map((r) => {
     const tgt = (k: string) => tgtFor(r.user_id, k);
-    const perDay = r.calls / workDays.value;
     const accept = pct(r.accepted, r.handoffs);
     const progress = pct(r.progressed, r.accepted);
     return {
       r,
       cells: [
-        { key: "calls", value: fmt(Math.round(perDay * 10) / 10), target: fmt(tgt("tele_calls_per_day")), tone: tone(perDay, tgt("tele_calls_per_day")), sub: t("crm.kpi.callsTotal", { n: r.calls }) },
-        { key: "handoffs", value: fmt(r.handoffs), target: tgt("tele_handoffs_per_week") === null ? "—" : fmt(Math.round(tgt("tele_handoffs_per_week")! * weeks.value * 10) / 10), tone: tone(r.handoffs, tgt("tele_handoffs_per_week") === null ? null : tgt("tele_handoffs_per_week")! * weeks.value), sub: "" },
+        countCell(r.user_id, "calls", "tele_calls", r.calls),
+        countCell(r.user_id, "handoffs", "tele_handoffs", r.handoffs),
         { key: "acceptance", value: fmt(accept, "%"), target: fmt(tgt("tele_acceptance"), "%"), tone: tone(accept, tgt("tele_acceptance")), sub: t("crm.kpi.acceptSub", { a: r.accepted, rj: r.rejected, p: r.pending }) },
         { key: "quality", value: fmt(r.quality_avg), target: fmt(tgt("tele_quality")), tone: tone(r.quality_avg, tgt("tele_quality")), sub: t("crm.kpi.qualitySub", { n: r.quality_n }) },
         { key: "progression", value: fmt(progress, "%"), target: fmt(tgt("tele_progression"), "%"), tone: tone(progress, tgt("tele_progression")), sub: t("crm.kpi.progressSub", { a: r.progressed, b: r.accepted }) },
@@ -124,9 +159,9 @@ const salesRows = computed(() =>
       r,
       cells: [
         { key: "firstContact", value: r.avg_hours === null ? "—" : `${fmt(Number(r.avg_hours))} ${t("crm.kpi.hours")}`, target: `${fmt(tgt("sales_first_contact_hours"))} ${t("crm.kpi.hours")}`, tone: tone(r.avg_hours === null ? null : Number(r.avg_hours), tgt("sales_first_contact_hours"), false), sub: t("crm.kpi.firstSub", { w: within ?? 0, n: r.received }) },
-        { key: "meetings", value: fmt(r.meetings), target: fmt(tgt("sales_meetings")), tone: tone(r.meetings, tgt("sales_meetings")), sub: "" },
-        { key: "quotes", value: fmt(r.quotes), target: fmt(tgt("sales_quotes")), tone: tone(r.quotes, tgt("sales_quotes")), sub: "" },
-        { key: "deals", value: fmt(r.won), target: fmt(tgt("sales_deals")), tone: tone(r.won, tgt("sales_deals")), sub: r.won ? money(Number(r.won_value)) : "" },
+        countCell(r.user_id, "meetings", "sales_meetings", r.meetings),
+        countCell(r.user_id, "quotes", "sales_quotes", r.quotes),
+        countCell(r.user_id, "deals", "sales_deals", r.won, r.won ? money(Number(r.won_value)) : ""),
         { key: "closeRate", value: fmt(close, "%"), target: fmt(tgt("sales_close_rate"), "%"), tone: tone(close, tgt("sales_close_rate")), sub: "" },
       ],
     };
@@ -136,7 +171,7 @@ const toneClass: Record<Tone, string> = { success: "text-success", error: "text-
 
 // --- targets: the general ones, or one person's own ---
 const TARGET_KEYS = [
-  "tele_calls_per_day", "tele_handoffs_per_week", "tele_acceptance", "tele_quality", "tele_progression",
+  "tele_calls", "tele_handoffs", "tele_acceptance", "tele_quality", "tele_progression",
   "sales_first_contact_hours", "sales_meetings", "sales_quotes", "sales_deals", "sales_close_rate",
 ];
 const targetsOpen = ref(false);
@@ -239,6 +274,7 @@ async function saveScore() {
         <div class="flex flex-wrap items-center gap-3">
           <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele' }, { label: t('crm.kpi.sales'), value: 'sales' }]" :content="false" />
           <USelect v-model="period" :items="periodItems" class="w-44" />
+          <USelect v-model="unit" :items="unitItems" class="w-44" />
         </div>
 
         <div v-if="status === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
