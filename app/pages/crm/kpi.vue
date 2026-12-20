@@ -29,7 +29,7 @@ interface SalesRow {
   contract_value: number; new_customers: number;
 }
 
-const tab = ref<"tele" | "sales">("tele");
+const tab = ref<"tele" | "sales" | "hygiene">("tele");
 // the KPIs are quarterly: the quarter is the default, the shorter periods are for a closer look
 const period = ref("thisQuarter");
 // how the count KPIs are shown: the total of the period, or its average per day / week / month
@@ -188,6 +188,27 @@ const salesRows = computed(() =>
 );
 const toneClass: Record<Tone, string> = { success: "text-success", error: "text-error", neutral: "text-highlighted" };
 
+// --- CRM hygiene: how well each seller keeps his open deals up to date ---
+interface HygieneRow {
+  user_id: string; full_name: string; open_deals: number; no_next: number; overdue: number; stale: number;
+  no_value: number; clean: number; untouched_leads: number; open_value: number;
+}
+interface HygieneDeal { deal_id: string; title: string | null; party: string | null; stage: string; issue: string; days: number | null; value: number | null }
+const { data: hygiene, status: hygStatus } = useAsyncData("kpi-hygiene", async () => ((await rpc("kpi_hygiene")).data ?? []) as HygieneRow[], { lazy: true });
+const score = (r: HygieneRow) => (r.open_deals ? Math.round((r.clean / r.open_deals) * 100) : null);
+const scoreColor = (v: number | null) => (v === null ? "neutral" : v >= 70 ? "success" : v >= 40 ? "warning" : "error");
+const hygOpen = ref(false);
+const hygUser = ref<HygieneRow | null>(null);
+const hygDeals = ref<HygieneDeal[]>([]);
+const hygLoading = ref(false);
+async function showHygiene(r: HygieneRow) {
+  hygUser.value = r;
+  hygOpen.value = true;
+  hygLoading.value = true;
+  hygDeals.value = ((await rpc("kpi_hygiene_deals", { p_user: r.user_id })).data ?? []) as HygieneDeal[];
+  hygLoading.value = false;
+}
+
 // --- targets: one measure at a time; the company's (or everyone's) target on top, people below ---
 interface Metric { key: string; group: GoalType; shared: boolean; adds: boolean; money?: boolean }
 // shared: the company sets one total for the quarter and it is divided between the people
@@ -327,14 +348,55 @@ async function saveScore() {
     <template #body>
       <div class="space-y-4">
         <div class="flex flex-wrap items-center gap-3">
-          <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele' }, { label: t('crm.kpi.sales'), value: 'sales' }]" :content="false" />
-          <USelect v-model="period" :items="periodItems" class="w-44" />
-          <USelect v-model="unit" :items="unitItems" class="w-44" />
+          <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele' }, { label: t('crm.kpi.sales'), value: 'sales' }, { label: t('crm.kpi.hygiene.tab'), value: 'hygiene' }]" :content="false" />
+          <template v-if="tab !== 'hygiene'">
+            <USelect v-model="period" :items="periodItems" class="w-44" />
+            <USelect v-model="unit" :items="unitItems" class="w-44" />
+          </template>
         </div>
 
-        <div v-if="status === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
+        <template v-if="tab === 'hygiene'">
+          <div v-if="hygStatus === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
+          <p v-else-if="!hygiene?.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
+          <div v-else class="overflow-x-auto rounded-lg border border-default">
+            <table class="w-full min-w-[820px] text-sm">
+              <thead class="bg-elevated/60 text-start text-xs text-muted">
+                <tr>
+                  <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.score") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.open") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noNext") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.overdue") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.stale") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noValue") }}</th>
+                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.untouched") }}</th>
+                  <th class="p-3" />
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-default">
+                <tr v-for="r in hygiene" :key="r.user_id">
+                  <td class="p-3 font-medium">{{ r.full_name }}</td>
+                  <td class="p-3">
+                    <UBadge v-if="score(r) !== null" :color="scoreColor(score(r))" variant="subtle" :label="`${score(r)}%`" />
+                    <span v-else class="text-muted">—</span>
+                  </td>
+                  <td class="p-3">{{ fmt(r.open_deals) }}<div v-if="r.open_value" class="text-xs text-muted">{{ money(Math.round(Number(r.open_value))) }}</div></td>
+                  <td class="p-3" :class="r.no_next ? 'text-error' : 'text-muted'">{{ fmt(r.no_next) }}</td>
+                  <td class="p-3" :class="r.overdue ? 'text-error' : 'text-muted'">{{ fmt(r.overdue) }}</td>
+                  <td class="p-3" :class="r.stale ? 'text-warning' : 'text-muted'">{{ fmt(r.stale) }}</td>
+                  <td class="p-3 text-muted">{{ fmt(r.no_value) }}</td>
+                  <td class="p-3" :class="r.untouched_leads ? 'text-warning' : 'text-muted'">{{ fmt(r.untouched_leads) }}</td>
+                  <td class="p-3"><UButton size="xs" color="neutral" variant="outline" :label="t('crm.kpi.hygiene.details')" :disabled="!r.open_deals" @click="showHygiene(r)" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-xs text-muted">{{ t("crm.kpi.hygiene.note") }}</p>
+        </template>
 
-        <template v-else>
+        <div v-if="tab !== 'hygiene' && status === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
+
+        <template v-else-if="tab !== 'hygiene'">
           <p v-if="tab === 'tele' ? !teleRows.length : !salesRows.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
 
           <div v-else class="overflow-x-auto rounded-lg border border-default">
@@ -421,6 +483,26 @@ async function saveScore() {
           </div>
         </template>
         <template #footer><UButton :label="t('common.save')" :loading="saving" @click="saveTargets" /></template>
+      </UModal>
+
+      <UModal v-model:open="hygOpen" :title="hygUser?.full_name" :description="t('crm.kpi.hygiene.detailsHelp')" :ui="{ content: 'max-w-3xl' }">
+        <template #body>
+          <div v-if="hygLoading" class="flex justify-center py-8"><UIcon name="i-lucide-loader-2" class="size-5 animate-spin text-muted" /></div>
+          <div v-else class="max-h-[60vh] overflow-y-auto">
+            <table class="w-full text-sm">
+              <tbody class="divide-y divide-default">
+                <tr v-for="d in hygDeals" :key="d.deal_id">
+                  <td class="p-2">
+                    <NuxtLink :to="`/crm/deals/${d.deal_id}`" class="font-medium hover:underline">{{ d.title || d.party || "—" }}</NuxtLink>
+                    <div class="text-xs text-muted">{{ d.party }} · {{ d.stage }}</div>
+                  </td>
+                  <td class="p-2"><UBadge :color="d.issue === 'overdue' || d.issue === 'no_next' ? 'error' : 'warning'" variant="subtle" :label="t(`crm.kpi.hygiene.issue.${d.issue}`)" /></td>
+                  <td class="p-2 text-muted">{{ d.issue === 'overdue' || d.issue === 'stale' ? t("crm.kpi.hygiene.days", { n: d.days ?? 0 }) : "" }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
       </UModal>
 
       <UModal v-model:open="scoreOpen" :title="t('crm.kpi.addScore')" :description="scoreUser?.name">

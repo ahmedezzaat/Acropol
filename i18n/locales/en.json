@@ -1789,6 +1789,26 @@
         "tele_acceptance": "rate %",
         "tele_quality": "out of 100",
         "tele_progression": "rate %"
+      },
+      "hygiene": {
+        "tab": "CRM hygiene",
+        "score": "Hygiene score",
+        "open": "Open deals",
+        "noNext": "No next activity",
+        "overdue": "Overdue activity",
+        "stale": "Idle 14+ days",
+        "noValue": "No value",
+        "untouched": "Leads not contacted",
+        "details": "Details",
+        "detailsHelp": "The open deals that break the rules, with the main problem of each.",
+        "note": "A deal is clean when it has a next activity that is not overdue and had an activity or a stage change in the last 14 days. Hygiene score = clean deals ÷ open deals. Leads: assigned more than two days ago, with no activity and no deal.",
+        "issue": {
+          "overdue": "Overdue activity",
+          "stale": "Idle",
+          "no_next": "No next activity",
+          "no_value": "No value"
+        },
+        "days": "{n} days"
       }
     }
   },
