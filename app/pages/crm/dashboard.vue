@@ -15,8 +15,10 @@ const canLeads = computed(() => hasPermission("crm_leads", "view"));
 const canDeals = computed(() => hasAnyModulePermission("crm_deals"));
 const canCustomers = computed(() => hasAnyModulePermission("crm_customers"));
 const canQuotes = computed(() => hasAnyModulePermission("crm_quotes"));
+const canVisits = computed(() => hasAnyModulePermission("crm_visits"));
+const canOffers = computed(() => hasAnyModulePermission("crm_offers"));
 const hasAnyAccess = computed(
-  () => canLeads.value || canDeals.value || canCustomers.value || canQuotes.value,
+  () => canLeads.value || canDeals.value || canCustomers.value || canQuotes.value || canVisits.value || canOffers.value,
 );
 
 // --- Date range (scopes every count below to created_at within it) ---
@@ -216,8 +218,132 @@ const __ad9 = useAsyncData<ContractRow[]>(
 );
 const { data: contractsData } = __ad9;
 
+// --- "Needs attention": overdue tasks, visits (مأموريات), price offers. Tasks and visits are what is open NOW; offers follow the period. ---
+const sb = supabase as any;
+const user = useSupabaseUser();
+const me = computed(() => user.value?.sub as string | undefined);
+const { isAdmin } = usePermissions();
+const { visitSubject, kindLabel, kindIcon, formatDate, timeRange, loadDeals, loadTypes } = useVisits();
+
+// tasks: the person's own (those who may see everyone's can switch)
+const canAllTasks = computed(() => isAdmin.value || hasPermission("tasks", "view_all"));
+const taskScope = ref<"mine" | "all">("mine");
+interface TaskRow {
+  id: string;
+  title: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  deadline: string;
+  assigned_to: string;
+}
+const __ad10 = useAsyncData<TaskRow[]>(
+  "dashboard-tasks",
+  async () => {
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    let q = sb.from("tasks").select("id, title, priority, deadline, assigned_to").neq("status", "done").not("deadline", "is", null).lte("deadline", endOfToday.toISOString()).order("deadline").limit(500);
+    if (taskScope.value === "mine" && me.value) q = q.eq("assigned_to", me.value);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data ?? []) as TaskRow[];
+  },
+  { watch: [taskScope] },
+);
+const { data: taskRows } = __ad10;
+const overdueTasks = computed(() => (taskRows.value ?? []).filter((x) => new Date(x.deadline).getTime() < Date.now()));
+const todayTasks = computed(() => (taskRows.value ?? []).filter((x) => new Date(x.deadline).getTime() >= Date.now()));
+const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
+const priorityTone = { urgent: "error", high: "warning", medium: "primary", low: "neutral" } as const;
+const taskList = computed(() => [...overdueTasks.value].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.deadline.localeCompare(b.deadline)).concat(todayTasks.value).slice(0, 6));
+const overdueDays = (iso: string) => Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+
+// visits: what is waiting for this person's decision, today's and the coming week's, and approved ones never closed
+interface VisitRow {
+  id: string;
+  kind: string;
+  deal_id: string | null;
+  requested_by: string;
+  visit_date: string;
+  time_from: string;
+  time_to: string;
+  address: string;
+  status: "pending_leader" | "pending_final" | "approved";
+}
+const todayIso = isoDate(new Date());
+const weekIso = isoDate(new Date(Date.now() + 7 * 86400000));
+const __ad11 = useAsyncData<{ visits: VisitRow[]; profiles: { id: string; team_id: string | null }[]; teams: { id: string; leader_id: string }[] }>(
+  "dashboard-visits",
+  async () => {
+    if (!canVisits.value) return { visits: [], profiles: [], teams: [] };
+    await Promise.all([loadDeals(), loadTypes()]);
+    const [{ data: visits }, { data: profs }, { data: tms }] = await Promise.all([
+      sb.from("field_visits").select("id, kind, deal_id, requested_by, visit_date, time_from, time_to, address, status").in("status", ["pending_leader", "pending_final", "approved"]).order("visit_date").order("time_from").limit(500),
+      supabase.from("profiles").select("id, team_id"),
+      supabase.from("teams").select("id, leader_id"),
+    ]);
+    return { visits: (visits ?? []) as VisitRow[], profiles: profs ?? [], teams: (tms ?? []) as { id: string; leader_id: string }[] };
+  },
+);
+const { data: visitData } = __ad11;
+const isFinalApprover = computed(() => isAdmin.value || hasPermission("crm_visits", "approve") || hasPermission("crm_visits", "view_all"));
+function awaitsMe(v: VisitRow) {
+  if (v.requested_by === me.value) return false;
+  const leader = (() => {
+    const teamId = visitData.value?.profiles.find((x) => x.id === v.requested_by)?.team_id;
+    return visitData.value?.teams.find((x) => x.id === teamId)?.leader_id ?? null;
+  })();
+  return (v.status === "pending_leader" && (isAdmin.value || (!!leader && leader === me.value))) || (v.status === "pending_final" && isFinalApprover.value);
+}
+const visitsAwaiting = computed(() => (visitData.value?.visits ?? []).filter(awaitsMe));
+const visitsToday = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date === todayIso));
+const visitsWeek = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date > todayIso && v.visit_date <= weekIso));
+const visitsUnclosed = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date < todayIso));
+const visitList = computed(() => [...visitsAwaiting.value.map((v) => ({ v, tag: "awaiting" as const })), ...[...visitsUnclosed.value].reverse().map((v) => ({ v, tag: "unclosed" as const })), ...visitsToday.value.map((v) => ({ v, tag: "today" as const })), ...visitsWeek.value.map((v) => ({ v, tag: "soon" as const }))].slice(0, 6));
+
+// price offers made in the period (the latest revision of each offer counts once)
+interface OfferRow {
+  id: string;
+  seq: number;
+  revision: number;
+  category: string;
+  client_name: string;
+  system_kwp: number;
+  total: number;
+  created_at: string;
+}
+const __ad12 = useAsyncData<OfferRow[]>(
+  "dashboard-offers",
+  async () => {
+    if (!canOffers.value) return [];
+    return fetchAll<OfferRow>((from, to) =>
+      sb.from("solar_quotations").select("id, seq, revision, category, client_name, system_kwp, total, created_at").gte("created_at", rangeStartIso(fromDate.value)).lte("created_at", rangeEndIso(toDate.value)).order("id").range(from, to),
+    );
+  },
+  { watch: [fromDate, toDate] },
+);
+const { data: offerRows } = __ad12;
+const offersLatest = computed(() => {
+  const m = new Map<number, OfferRow>();
+  for (const o of offerRows.value ?? []) {
+    const cur = m.get(o.seq);
+    if (!cur || o.revision > cur.revision) m.set(o.seq, o);
+  }
+  return [...m.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+});
+const offersValue = computed(() => offersLatest.value.reduce((n, o) => n + Number(o.total), 0));
+const offerRef = (o: OfferRow) => solarRef(o.seq, o.revision, o.category);
+
+// the three attention cards: content from the top, long names shrink instead of spilling out
+const attnUi = { container: "justify-start gap-y-3", wrapper: "w-full min-w-0", body: "w-full min-w-0" };
+
+// the page's two groups of detail
+const tab = ref<"sales" | "pipeline">(canCustomers.value ? "sales" : "pipeline");
+const tabItems = computed(() => [
+  ...(canCustomers.value ? [{ label: t("crm.dashboard.tabSales"), value: "sales", icon: "i-lucide-banknote" }] : []),
+  ...(canLeads.value || canDeals.value ? [{ label: t("crm.dashboard.tabPipeline"), value: "pipeline", icon: "i-lucide-kanban" }] : []),
+]);
+
 // Load everything at once instead of one request after another.
-await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad8, __ad9]);
+await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad8, __ad9, __ad10, __ad11, __ad12]);
 
 const isLoading = computed(
   () => !loaded.value || leadsStatus.value === "pending" || dealsStatus.value === "pending",
@@ -457,40 +583,116 @@ const dealsByTeam = computed<TeamCount[]>(() => {
       </div>
 
       <div v-else class="space-y-6">
-        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <UPageCard class="kords-card" v-if="canLeads" to="/crm/leads">
-            <div class="text-2xl font-bold text-highlighted">{{ leadsData?.length ?? 0 }}</div>
-            <div class="text-sm text-muted">{{ t("crm.dashboard.totalLeads") }}</div>
-          </UPageCard>
-          <UPageCard class="kords-card" v-if="canDeals" to="/crm/deals?assignee=all">
-            <div class="text-2xl font-bold text-highlighted">{{ dealsData?.length ?? 0 }}</div>
-            <div class="text-sm text-muted">{{ t("crm.dashboard.totalDeals") }}</div>
-          </UPageCard>
-          <UPageCard class="kords-card" v-if="canCustomers" to="/crm/customers">
-            <div class="text-2xl font-bold text-highlighted">{{ customersCount ?? 0 }}</div>
-            <div class="text-sm text-muted">{{ t("crm.dashboard.totalCustomers") }}</div>
-          </UPageCard>
-          <!-- Quotes stat card hidden alongside the rest of the Quotes
-          feature — see crm/deals/[id].vue and layouts/dashboard.vue. -->
-        </div>
+        <!-- Needs attention: what is open now -->
+        <section class="space-y-3">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-base font-semibold text-highlighted">{{ t("crm.dashboard.attention") }}</h2>
+            <span class="text-xs text-muted">{{ t("crm.dashboard.attentionHint") }}</span>
+          </div>
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <!-- overdue tasks -->
+            <UPageCard class="kords-card" :ui="attnUi">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="flex size-9 items-center justify-center rounded-md" :class="overdueTasks.length ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"><UIcon name="i-lucide-alarm-clock" class="size-5" /></span>
+                  <div>
+                    <div class="text-sm font-semibold text-highlighted">{{ t("crm.dashboard.tasksTitle") }}</div>
+                    <div class="text-xs text-muted">{{ t("crm.dashboard.tasksSummary", { late: overdueTasks.length, today: todayTasks.length }) }}</div>
+                  </div>
+                </div>
+                <div class="text-2xl font-bold" :class="overdueTasks.length ? 'text-error' : 'text-success'">{{ overdueTasks.length }}</div>
+              </div>
+              <USelect v-if="canAllTasks" v-model="taskScope" :items="[{ label: t('crm.dashboard.taskScopeMine'), value: 'mine' }, { label: t('crm.dashboard.taskScopeAll'), value: 'all' }]" value-key="value" size="xs" class="w-40 self-start" />
+              <p v-if="!taskList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.tasksNone") }}</p>
+              <ul v-else class="divide-y divide-default">
+                <li v-for="x in taskList" :key="x.id" class="flex items-center justify-between gap-2 py-2 text-sm">
+                  <div class="min-w-0">
+                    <div class="truncate text-highlighted">{{ x.title }}</div>
+                    <div class="text-xs" :class="new Date(x.deadline).getTime() < Date.now() ? 'font-medium text-error' : 'text-muted'">
+                      {{ new Date(x.deadline).getTime() < Date.now() ? t("crm.dashboard.lateBy", { n: overdueDays(x.deadline) }) : t("crm.dashboard.dueToday") }} · {{ formatDMYTime(x.deadline, locale) }}
+                    </div>
+                  </div>
+                  <KBadge :label="t(`tasks.priority.${x.priority}`)" :tone="priorityTone[x.priority]" class="shrink-0" />
+                </li>
+              </ul>
+              <UButton to="/tasks" :label="t('crm.dashboard.viewAll')" color="neutral" variant="link" size="sm" trailing-icon="i-lucide-arrow-left" class="self-start px-0" />
+            </UPageCard>
 
-        <!-- Sales volume: the value of the contracts made in the period -->
-        <template v-if="canCustomers">
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <UPageCard class="kords-card" to="/crm/contracts">
-              <div class="text-2xl font-bold text-highlighted">{{ money(salesTotal) }}</div>
-              <div class="text-sm text-muted">{{ t("crm.dashboard.salesVolume") }}</div>
+            <!-- visits -->
+            <UPageCard v-if="canVisits" class="kords-card" :ui="attnUi">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="flex size-9 items-center justify-center rounded-md" :class="visitsAwaiting.length || visitsUnclosed.length ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'"><UIcon name="i-lucide-map-pin" class="size-5" /></span>
+                  <div>
+                    <div class="text-sm font-semibold text-highlighted">{{ t("crm.dashboard.visitsTitle") }}</div>
+                    <div class="text-xs text-muted">{{ t("crm.dashboard.visitsSummary", { today: visitsToday.length, week: visitsWeek.length }) }}</div>
+                  </div>
+                </div>
+                <div class="text-2xl font-bold" :class="visitsAwaiting.length + visitsUnclosed.length ? 'text-warning' : 'text-highlighted'">{{ visitsAwaiting.length + visitsUnclosed.length }}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <KBadge v-if="visitsAwaiting.length" tone="warning" :label="t('crm.dashboard.visitsAwaiting', { n: visitsAwaiting.length })" />
+                <KBadge v-if="visitsUnclosed.length" tone="error" :label="t('crm.dashboard.visitsUnclosed', { n: visitsUnclosed.length })" />
+              </div>
+              <p v-if="!visitList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.visitsNone") }}</p>
+              <ul v-else class="divide-y divide-default">
+                <li v-for="x in visitList" :key="x.v.id" class="flex items-center justify-between gap-2 py-2 text-sm">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <UIcon :name="kindIcon(x.v.kind)" class="size-4 shrink-0 text-muted" />
+                    <div class="min-w-0">
+                      <div class="truncate text-highlighted">{{ visitSubject(x.v) }}</div>
+                      <div class="text-xs text-muted">{{ kindLabel(x.v.kind) }} · {{ formatDate(x.v.visit_date) }} · <bdi dir="ltr">{{ timeRange(x.v) }}</bdi></div>
+                    </div>
+                  </div>
+                  <KBadge :tone="x.tag === 'awaiting' ? 'warning' : x.tag === 'unclosed' ? 'error' : x.tag === 'today' ? 'primary' : 'neutral'" :label="t(`crm.dashboard.visitTag.${x.tag}`)" class="shrink-0" />
+                </li>
+              </ul>
+              <UButton to="/crm/visits" :label="t('crm.dashboard.viewAll')" color="neutral" variant="link" size="sm" trailing-icon="i-lucide-arrow-left" class="self-start px-0" />
             </UPageCard>
-            <UPageCard class="kords-card" to="/crm/contracts">
-              <div class="text-2xl font-bold text-highlighted">{{ salesCount }}</div>
-              <div class="text-sm text-muted">{{ t("crm.dashboard.contractsCount") }}</div>
-            </UPageCard>
-            <UPageCard class="kords-card">
-              <div class="text-2xl font-bold text-highlighted">{{ money(salesAverage) }}</div>
-              <div class="text-sm text-muted">{{ t("crm.dashboard.avgContract") }}</div>
+
+            <!-- price offers -->
+            <UPageCard v-if="canOffers" class="kords-card" :ui="attnUi">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary"><UIcon name="i-lucide-file-text" class="size-5" /></span>
+                  <div>
+                    <div class="text-sm font-semibold text-highlighted">{{ t("crm.dashboard.offersTitle") }}</div>
+                    <div class="text-xs text-muted">{{ t("crm.dashboard.offersSummary", { value: money(offersValue) }) }}</div>
+                  </div>
+                </div>
+                <div class="text-2xl font-bold text-highlighted">{{ offersLatest.length }}</div>
+              </div>
+              <p v-if="!offersLatest.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.offersNone") }}</p>
+              <ul v-else class="divide-y divide-default">
+                <li v-for="o in offersLatest.slice(0, 6)" :key="o.id">
+                  <NuxtLink :to="`/print/solar-offer/${o.id}`" class="flex items-center justify-between gap-2 py-2 text-sm hover:text-primary">
+                    <div class="min-w-0">
+                      <div class="truncate text-highlighted">{{ o.client_name }}</div>
+                      <div class="text-xs text-muted"><bdi dir="ltr">{{ offerRef(o) }}</bdi> · <bdi dir="ltr">{{ o.system_kwp }} kWp</bdi></div>
+                    </div>
+                    <span class="shrink-0 font-medium text-highlighted">{{ money(Number(o.total)) }}</span>
+                  </NuxtLink>
+                </li>
+              </ul>
+              <UButton to="/crm/offers" :label="t('crm.dashboard.viewAll')" color="neutral" variant="link" size="sm" trailing-icon="i-lucide-arrow-left" class="self-start px-0" />
             </UPageCard>
           </div>
+        </section>
 
+        <!-- Key figures of the period -->
+        <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <KStatsCard v-if="canLeads" :title="t('crm.dashboard.totalLeads')" :value="leadsData?.length ?? 0" icon="i-lucide-contact" to="/crm/leads" />
+          <KStatsCard v-if="canDeals" :title="t('crm.dashboard.totalDeals')" :value="dealsData?.length ?? 0" icon="i-lucide-handshake" to="/crm/deals?assignee=all" />
+          <KStatsCard v-if="canCustomers" :title="t('crm.dashboard.totalCustomers')" :value="customersCount ?? 0" icon="i-lucide-users" to="/crm/customers" />
+          <KStatsCard v-if="canCustomers" :title="t('crm.dashboard.contractsCount')" :value="salesCount" icon="i-lucide-file-signature" to="/crm/contracts" />
+          <KStatsCard v-if="canCustomers" :title="t('crm.dashboard.salesVolume')" :value="money(salesTotal)" icon="i-lucide-banknote" tone="success" to="/crm/contracts" />
+          <KStatsCard v-if="canCustomers" :title="t('crm.dashboard.avgContract')" :value="money(salesAverage)" icon="i-lucide-trending-up" />
+        </div>
+
+        <UTabs v-if="tabItems.length > 1" v-model="tab" :items="tabItems" :content="false" class="w-full" />
+
+        <!-- Sales volume: the value of the contracts made in the period -->
+        <template v-if="canCustomers && tab === 'sales'">
           <UPageCard class="kords-card" :title="t('crm.dashboard.salesByMonth')" :description="t('crm.dashboard.salesBasis')">
             <div v-if="!salesByMonth.length" class="text-sm text-muted">{{ t("crm.dashboard.noData") }}</div>
             <div v-else class="space-y-3">
@@ -531,6 +733,7 @@ const dealsByTeam = computed<TeamCount[]>(() => {
           </div>
         </template>
 
+        <template v-if="tab === 'pipeline'">
         <UPageCard class="kords-card" v-if="canLeads" :title="t('crm.dashboard.leadsByType')">
           <div v-if="!leadsData?.length" class="text-sm text-muted">{{ t("crm.dashboard.noData") }}</div>
           <div v-else class="flex gap-8">
@@ -623,6 +826,7 @@ const dealsByTeam = computed<TeamCount[]>(() => {
             </table>
           </UPageCard>
         </div>
+        </template>
       </div>
     </template>
   </UDashboardPanel>
