@@ -3158,7 +3158,8 @@
     "closeAs": "Close as",
     "reason": "Reason",
     "saved": "Update recorded",
-    "failed": "The update was not saved"
+    "failed": "The update was not saved",
+    "nextType": "Kind of step"
   },
   "waLink": {
     "title": "Link your WhatsApp",

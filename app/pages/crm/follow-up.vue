@@ -21,6 +21,12 @@ const { data: stages } = await useAsyncData("deal-follow-up-stages", async () =>
   const { data } = await supabase.from("pipeline_stages").select("id, pipeline_id, name, sort_order, is_closed, reason_category, system_key").order("sort_order");
   return (data ?? []) as { id: string; pipeline_id: string; name: string; is_closed: boolean; reason_category: string | null; system_key: string | null }[];
 });
+// the kind of the next step: the activity types of the system (a call, a meeting...)
+const { data: stepTypes } = await useAsyncData("deal-follow-up-step-types", async () => {
+  const { data } = await supabase.from("activity_types").select("key, name, icon").order("sort_order");
+  return (data ?? []) as { key: string; name: string; icon: string | null }[];
+});
+const stepItems = computed(() => (stepTypes.value ?? []).map((x) => ({ label: x.name.trim(), value: x.key, icon: x.icon ?? undefined })));
 const { data: reasons } = await useAsyncData("deal-follow-up-reasons", async () => {
   const { data } = await supabase.from("pipeline_stage_reasons").select("id, pipeline_id, category, name").order("sort_order");
   return (data ?? []) as { id: string; pipeline_id: string; category: string; name: string }[];
@@ -61,7 +67,7 @@ watch([agent, filter, search], () => (limit.value = 40));
 const STATUSES = ["interested", "waiting", "no_reply", "lost"] as const;
 const current = ref<Row | null>(null);
 const open = computed({ get: () => !!current.value, set: (v) => !v && (current.value = null) });
-const form = reactive({ status: "" as "" | (typeof STATUSES)[number], note: "", next: "", stage: "", reason: "" });
+const form = reactive({ status: "" as "" | (typeof STATUSES)[number], note: "", next: "", nextType: "call", stage: "", reason: "" });
 const iso = (plus: number) => {
   const d = new Date();
   d.setDate(d.getDate() + plus);
@@ -69,7 +75,7 @@ const iso = (plus: number) => {
 };
 const quickDays = [1, 3, 7, 14];
 function start(r: Row) {
-  Object.assign(form, { status: "", note: "", next: "", stage: r.stage_id, reason: "" });
+  Object.assign(form, { status: "", note: "", next: "", nextType: "call", stage: r.stage_id, reason: "" });
   current.value = r;
 }
 const lost = computed(() => form.status === "lost");
@@ -103,6 +109,7 @@ async function save() {
     p_next: lost.value ? null : new Date(`${form.next}T10:00:00`).toISOString(),
     p_stage: form.stage && form.stage !== r.stage_id ? form.stage : null,
     p_reason: lost.value ? form.reason : null,
+    p_next_type: lost.value ? null : form.nextType,
   });
   saving.value = false;
   if (error) {
@@ -188,7 +195,10 @@ async function save() {
               <div class="mb-2 flex flex-wrap gap-2">
                 <UButton v-for="d in quickDays" :key="d" size="xs" :color="form.next === iso(d) ? 'primary' : 'neutral'" :variant="form.next === iso(d) ? 'solid' : 'outline'" :label="t(`followUp.in.${d}`)" @click="() => { form.next = iso(d); }" />
               </div>
-              <DateInput v-model="form.next" />
+              <div class="flex gap-2">
+                <USelect v-model="form.nextType" :items="stepItems" value-key="value" :aria-label="t('followUp.nextType')" class="w-40 shrink-0" />
+                <DateInput v-model="form.next" class="min-w-0 flex-1" />
+              </div>
             </UFormField>
             <UFormField :label="lost ? t('followUp.closeAs') : t('followUp.stage')" :required="lost">
               <USelect v-model="form.stage" :items="stageItems" value-key="value" class="w-full" />
