@@ -22,8 +22,9 @@ const hasAnyAccess = computed(
 );
 
 // --- Date range (scopes every count below to created_at within it) ---
+// the date as the person's own calendar has it (toISOString would give the day in UTC: the first of the month came out as the last day of the one before)
 function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 function rangeStartIso(d: string) {
   return new Date(`${d}T00:00:00`).toISOString();

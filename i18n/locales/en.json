@@ -1180,7 +1180,20 @@
       "deleteNotAllowed": "You are not allowed to delete this contract",
       "sortCreated": "Newest generated",
       "sortSigned": "Newest contract date",
-      "count": "{count} contract(s)"
+      "count": "{count} contract(s)",
+      "summary": {
+        "count": "Contracts",
+        "total": "Total value",
+        "average": "Average contract value",
+        "top": "Top salesperson",
+        "byMonth": "Value by month (last 6 months)",
+        "byAgent": "Top 5 salespeople",
+        "noMonths": "No contracts with a signing date.",
+        "n": "{n} contracts",
+        "noAgent": "No agent",
+        "noDate": "{n} contracts without a signing date",
+        "noValue": "{n} contracts without a value"
+      }
     },
     "noAccess": "You don't have access to any CRM section yet.",
     "dashboard": {
@@ -1872,8 +1885,15 @@
           "no_next": "No next activity",
           "no_value": "No value"
         },
-        "days": "{n} days"
-      }
+        "days": "{n} days",
+        "teamScore": "Team hygiene"
+      },
+      "sortPerf": "Sort: best performance",
+      "sortName": "Sort: by name",
+      "elapsed": "{n}% of the period has passed",
+      "paceHint": "The tick = the pace needed by today",
+      "you": "You",
+      "overall": "Overall {n}%"
     }
   },
   "notifications": {

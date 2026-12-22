@@ -135,37 +135,49 @@ const money = (n: number) => nf.format(n);
 // a person's own target, else the general one
 const tgtFor = (uid: string, type: GoalType, k: string) => data.value?.mine[uid]?.[k] ?? data.value?.byType[type]?.[k] ?? null;
 
+// one KPI of one person: what he did, the target, and how far he is (ratio 1 = on target; for "lower is better" ones the target over the actual)
+interface Cell { key: string; value: string; target: string; tone: Tone; sub: string; a: number | null; tg: number | null; ratio: number | null }
+function mk(c: { key: string; value: string; target: string; tone: Tone; sub: string }, a: number | null, tg: number | null, higher = true): Cell {
+  let ratio: number | null = null;
+  if (a !== null && tg !== null && tg > 0) ratio = higher ? a / tg : a > 0 ? tg / a : 1;
+  return { ...c, a, tg, ratio };
+}
+
 // a count KPI: the total of the period against its share of the quarter's target, or the average per unit.
 // A "daily" target (new customers per day) is turned into the quarter's by its working days.
-function countCell(uid: string, type: GoalType, key: string, targetKey: string, actual: number, sub = "", opts: { daily?: boolean; money?: boolean } = {}) {
+function countCell(uid: string, type: GoalType, key: string, targetKey: string, actual: number, sub = "", opts: { daily?: boolean; money?: boolean } = {}): Cell {
   const raw = tgtFor(uid, type, targetKey);
   const quarterTarget = raw === null ? null : opts.daily ? raw * quarterUnits.value.day : raw;
   const show = (n: number | null) => (n === null ? "—" : opts.money ? money(Math.round(n)) : fmt(n));
   if (unit.value === "total") {
     const target = quarterTarget === null ? null : Math.round(quarterTarget * periodShare.value * 10) / 10;
-    return { key, value: show(actual), target: show(target), tone: tone(actual, target), sub };
+    return mk({ key, value: show(actual), target: show(target), tone: tone(actual, target), sub }, actual, target);
   }
   const u = unit.value;
   const avg = Math.round((actual / elapsedUnits.value[u]) * 10) / 10;
   const targetAvg = quarterTarget === null ? null : Math.round((quarterTarget / quarterUnits.value[u]) * 10) / 10;
-  return { key, value: show(avg), target: show(targetAvg), tone: tone(avg, targetAvg), sub };
+  return mk({ key, value: show(avg), target: show(targetAvg), tone: tone(avg, targetAvg), sub }, avg, targetAvg);
 }
+
+// the average of how far each KPI is from its target (a KPI past its target counts up to 150%)
+const overall = (cells: Cell[]) => {
+  const r = cells.map((c) => c.ratio).filter((x): x is number => x !== null);
+  return r.length ? Math.round((r.reduce((a, b) => a + Math.min(b, 1.5), 0) / r.length) * 100) : null;
+};
 
 const teleRows = computed(() =>
   (data.value?.tele ?? []).map((r) => {
     const tgt = (k: string) => tgtFor(r.user_id, "telesales", k);
     const accept = pct(r.accepted, r.handoffs);
     const progress = pct(r.progressed, r.accepted);
-    return {
-      r,
-      cells: [
-        countCell(r.user_id, "telesales", "calls", "tele_calls", r.calls),
-        countCell(r.user_id, "telesales", "handoffs", "tele_handoffs", r.handoffs),
-        { key: "acceptance", value: fmt(accept, "%"), target: fmt(tgt("tele_acceptance"), "%"), tone: tone(accept, tgt("tele_acceptance")), sub: t("crm.kpi.acceptSub", { a: r.accepted, rj: r.rejected, p: r.pending }) },
-        { key: "quality", value: fmt(r.quality_avg), target: fmt(tgt("tele_quality")), tone: tone(r.quality_avg, tgt("tele_quality")), sub: t("crm.kpi.qualitySub", { n: r.quality_n }) },
-        { key: "progression", value: fmt(progress, "%"), target: fmt(tgt("tele_progression"), "%"), tone: tone(progress, tgt("tele_progression")), sub: t("crm.kpi.progressSub", { a: r.progressed, b: r.accepted }) },
-      ],
-    };
+    const cells: Cell[] = [
+      countCell(r.user_id, "telesales", "calls", "tele_calls", r.calls),
+      countCell(r.user_id, "telesales", "handoffs", "tele_handoffs", r.handoffs),
+      mk({ key: "acceptance", value: fmt(accept, "%"), target: fmt(tgt("tele_acceptance"), "%"), tone: tone(accept, tgt("tele_acceptance")), sub: t("crm.kpi.acceptSub", { a: r.accepted, rj: r.rejected, p: r.pending }) }, accept, tgt("tele_acceptance")),
+      mk({ key: "quality", value: fmt(r.quality_avg), target: fmt(tgt("tele_quality")), tone: tone(r.quality_avg, tgt("tele_quality")), sub: t("crm.kpi.qualitySub", { n: r.quality_n }) }, r.quality_avg, tgt("tele_quality")),
+      mk({ key: "progression", value: fmt(progress, "%"), target: fmt(tgt("tele_progression"), "%"), tone: tone(progress, tgt("tele_progression")), sub: t("crm.kpi.progressSub", { a: r.progressed, b: r.accepted }) }, progress, tgt("tele_progression")),
+    ];
+    return { r, cells, score: overall(cells) };
   }),
 );
 const salesRows = computed(() =>
@@ -173,20 +185,85 @@ const salesRows = computed(() =>
     const tgt = (k: string) => tgtFor(r.user_id, "seller", k);
     const within = pct(r.within_target, r.received);
     const close = pct(r.won, r.quotes);
-    return {
-      r,
-      cells: [
-        { key: "firstContact", value: r.avg_hours === null ? "—" : `${fmt(Number(r.avg_hours))} ${t("crm.kpi.hours")}`, target: `${fmt(tgt("sales_first_contact_hours"))} ${t("crm.kpi.hours")}`, tone: tone(r.avg_hours === null ? null : Number(r.avg_hours), tgt("sales_first_contact_hours"), false), sub: t("crm.kpi.firstSub", { w: within ?? 0, n: r.received }) },
-        countCell(r.user_id, "seller", "newCustomers", "sales_new_per_day", r.new_customers, "", { daily: true }),
-        countCell(r.user_id, "seller", "meetings", "sales_meetings", r.meetings),
-        countCell(r.user_id, "seller", "quotes", "sales_quotes", r.quotes),
-        countCell(r.user_id, "seller", "salesValue", "sales_value", Number(r.contract_value), t("crm.kpi.dealsSub", { n: r.won }), { money: true }),
-        { key: "closeRate", value: fmt(close, "%"), target: fmt(tgt("sales_close_rate"), "%"), tone: tone(close, tgt("sales_close_rate")), sub: "" },
-      ],
-    };
+    const hours = r.avg_hours === null ? null : Number(r.avg_hours);
+    const cells: Cell[] = [
+      mk({ key: "firstContact", value: hours === null ? "—" : `${fmt(hours)} ${t("crm.kpi.hours")}`, target: `${fmt(tgt("sales_first_contact_hours"))} ${t("crm.kpi.hours")}`, tone: tone(hours, tgt("sales_first_contact_hours"), false), sub: t("crm.kpi.firstSub", { w: within ?? 0, n: r.received }) }, hours, tgt("sales_first_contact_hours"), false),
+      countCell(r.user_id, "seller", "newCustomers", "sales_new_per_day", r.new_customers, "", { daily: true }),
+      countCell(r.user_id, "seller", "meetings", "sales_meetings", r.meetings),
+      countCell(r.user_id, "seller", "quotes", "sales_quotes", r.quotes),
+      countCell(r.user_id, "seller", "salesValue", "sales_value", Number(r.contract_value), t("crm.kpi.dealsSub", { n: r.won }), { money: true }),
+      mk({ key: "closeRate", value: fmt(close, "%"), target: fmt(tgt("sales_close_rate"), "%"), tone: tone(close, tgt("sales_close_rate")), sub: "" }, close, tgt("sales_close_rate")),
+    ];
+    return { r, cells, score: overall(cells) };
   }),
 );
 const toneClass: Record<Tone, string> = { success: "text-success", error: "text-error", neutral: "text-highlighted" };
+
+const barClass: Record<Tone, string> = { success: "bg-success", error: "bg-error", neutral: "bg-primary" };
+const ringTone = (score: number | null) => (score === null ? "neutral" : score >= 100 ? "success" : score >= 70 ? "warning" : "error");
+
+// where the period stands: how much of it has passed (a tick on the bars: being at the tick means being on pace)
+const elapsed = computed(() => Math.min(1, Math.max(0, (Date.now() - range.value.from.getTime()) / (range.value.to.getTime() - range.value.from.getTime()))));
+const dmy = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" });
+const rangeLabel = computed(() => `${dmy.format(range.value.from)} – ${dmy.format(new Date(range.value.to.getTime() - 1))}`);
+
+const sortBy = ref<"perf" | "name">("perf");
+const sortItems = computed(() => [{ label: t("crm.kpi.sortPerf"), value: "perf" }, { label: t("crm.kpi.sortName"), value: "name" }]);
+function ordered<T extends { r: { full_name: string }; score: number | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (sortBy.value === "name" ? a.r.full_name.localeCompare(b.r.full_name) : (b.score ?? -1) - (a.score ?? -1)));
+}
+type Shown = { r: { user_id: string; full_name: string }; cells: Cell[]; score: number | null };
+const shownRows = computed<Shown[]>(() => ordered<Shown>((tab.value === "tele" ? teleRows.value : salesRows.value) as Shown[]));
+const isMe = (uid: string) => uid === me.value?.sub;
+
+// the team at a glance: the sum of what everyone did against the sum of their targets
+interface Summary { key: string; value: string; target: string; ratio: number | null; tone: Tone; sub?: string }
+function sumItem(rows: { cells: Cell[] }[], key: string, opts: { money?: boolean } = {}): Summary {
+  let a = 0;
+  let tg: number | null = null;
+  for (const r of rows) {
+    const c = r.cells.find((x) => x.key === key);
+    if (!c) continue;
+    a += c.a ?? 0;
+    if (c.tg !== null) tg = (tg ?? 0) + c.tg;
+  }
+  const show = (n: number | null) => (n === null ? "—" : opts.money ? money(Math.round(n)) : fmt(n));
+  return { key, value: show(a), target: show(tg), ratio: tg ? a / tg : null, tone: tone(a, tg) };
+}
+function rateItem(key: string, num: number, den: number, targets: (number | null)[], suffix = "%"): Summary {
+  const v = den > 0 ? Math.round((num / den) * 100) : null;
+  const known = targets.filter((x): x is number => x !== null);
+  const tg = known.length ? Math.round((known.reduce((a, b) => a + b, 0) / known.length) * 10) / 10 : null;
+  return { key, value: fmt(v, suffix), target: fmt(tg, suffix), ratio: v !== null && tg ? v / tg : null, tone: tone(v, tg) };
+}
+const summary = computed<Summary[]>(() => {
+  if (tab.value === "tele") {
+    const rows = teleRows.value;
+    const d = data.value?.tele ?? [];
+    const q = d.reduce((a, r) => a + (r.quality_avg ?? 0) * r.quality_n, 0);
+    const qn = d.reduce((a, r) => a + r.quality_n, 0);
+    const qTargets = rows.map((x) => x.cells.find((c) => c.key === "quality")!.tg);
+    const qv = qn ? Math.round((q / qn) * 10) / 10 : null;
+    const qt = qTargets.filter((x): x is number => x !== null);
+    const qtg = qt.length ? qt.reduce((a, b) => a + b, 0) / qt.length : null;
+    return [
+      sumItem(rows, "calls"),
+      sumItem(rows, "handoffs"),
+      rateItem("acceptance", d.reduce((a, r) => a + r.accepted, 0), d.reduce((a, r) => a + r.handoffs, 0), rows.map((x) => x.cells.find((c) => c.key === "acceptance")!.tg)),
+      { key: "quality", value: fmt(qv), target: fmt(qtg), ratio: qv !== null && qtg ? qv / qtg : null, tone: tone(qv, qtg) },
+    ];
+  }
+  const rows = salesRows.value;
+  const d = data.value?.sales ?? [];
+  return [
+    sumItem(rows, "salesValue", { money: true }),
+    sumItem(rows, "quotes"),
+    sumItem(rows, "meetings"),
+    sumItem(rows, "newCustomers"),
+    rateItem("closeRate", d.reduce((a, r) => a + r.won, 0), d.reduce((a, r) => a + r.quotes, 0), rows.map((x) => x.cells.find((c) => c.key === "closeRate")!.tg)),
+  ];
+});
+const summaryIcon: Record<string, string> = { calls: "i-lucide-phone", handoffs: "i-lucide-send", acceptance: "i-lucide-check-check", quality: "i-lucide-star", salesValue: "i-lucide-banknote", quotes: "i-lucide-file-text", meetings: "i-lucide-calendar-check", newCustomers: "i-lucide-user-plus", closeRate: "i-lucide-target" };
 
 // --- CRM hygiene: how well each seller keeps his open deals up to date ---
 interface HygieneRow {
@@ -197,6 +274,12 @@ interface HygieneDeal { deal_id: string; title: string | null; party: string | n
 const { data: hygiene, status: hygStatus } = useAsyncData("kpi-hygiene", async () => ((await rpc("kpi_hygiene")).data ?? []) as HygieneRow[], { lazy: true });
 const score = (r: HygieneRow) => (r.open_deals ? Math.round((r.clean / r.open_deals) * 100) : null);
 const scoreColor = (v: number | null) => (v === null ? "neutral" : v >= 70 ? "success" : v >= 40 ? "warning" : "error");
+const hygTotals = computed(() => {
+  const rows = hygiene.value ?? [];
+  const sum = (k: keyof HygieneRow) => rows.reduce((n, r) => n + Number(r[k] ?? 0), 0);
+  const open = sum("open_deals");
+  return { open, clean: sum("clean"), noNext: sum("no_next"), overdue: sum("overdue"), stale: sum("stale"), score: open ? Math.round((sum("clean") / open) * 100) : null };
+});
 const hygOpen = ref(false);
 const hygUser = ref<HygieneRow | null>(null);
 const hygDeals = ref<HygieneDeal[]>([]);
@@ -346,87 +429,133 @@ async function saveScore() {
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="space-y-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele' }, { label: t('crm.kpi.sales'), value: 'sales' }, { label: t('crm.kpi.hygiene.tab'), value: 'hygiene' }]" :content="false" />
-          <template v-if="tab !== 'hygiene'">
-            <USelect v-model="period" :items="periodItems" class="w-44" />
-            <USelect v-model="unit" :items="unitItems" class="w-44" />
-          </template>
+      <div class="space-y-5">
+        <!-- the page's controls: what to look at, for which period -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <UTabs v-model="tab" :items="[{ label: t('crm.kpi.tele'), value: 'tele', icon: 'i-lucide-headset' }, { label: t('crm.kpi.sales'), value: 'sales', icon: 'i-lucide-banknote' }, { label: t('crm.kpi.hygiene.tab'), value: 'hygiene', icon: 'i-lucide-sparkles' }]" :content="false" />
+          <div v-if="tab !== 'hygiene'" class="flex flex-wrap items-center gap-2">
+            <USelect v-model="period" :items="periodItems" class="w-40" />
+            <USelect v-model="unit" :items="unitItems" class="w-40" />
+            <USelect v-model="sortBy" :items="sortItems" class="w-40" />
+          </div>
         </div>
+        <p v-if="tab !== 'hygiene'" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <span class="inline-flex items-center gap-1"><UIcon name="i-lucide-calendar-range" class="size-3.5" /><bdi dir="ltr">{{ rangeLabel }}</bdi></span>
+          <span v-if="elapsed < 1">{{ t("crm.kpi.elapsed", { n: Math.round(elapsed * 100) }) }}</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-0.5 bg-inverted/70" />{{ t("crm.kpi.paceHint") }}</span>
+        </p>
 
+        <!-- CRM hygiene -->
         <template v-if="tab === 'hygiene'">
           <div v-if="hygStatus === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
           <p v-else-if="!hygiene?.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
-          <div v-else class="overflow-x-auto rounded-lg border border-default">
-            <table class="w-full min-w-[820px] text-sm">
-              <thead class="bg-elevated/60 text-start text-xs text-muted">
-                <tr>
-                  <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.score") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.open") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noNext") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.overdue") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.stale") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noValue") }}</th>
-                  <th class="p-3 text-start">{{ t("crm.kpi.hygiene.untouched") }}</th>
-                  <th class="p-3" />
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-default">
-                <tr v-for="r in hygiene" :key="r.user_id">
-                  <td class="p-3 font-medium">{{ r.full_name }}</td>
-                  <td class="p-3">
-                    <UBadge v-if="score(r) !== null" :color="scoreColor(score(r))" variant="subtle" :label="`${score(r)}%`" />
-                    <span v-else class="text-muted">—</span>
-                  </td>
-                  <td class="p-3">{{ fmt(r.open_deals) }}<div v-if="r.open_value" class="text-xs text-muted">{{ money(Math.round(Number(r.open_value))) }}</div></td>
-                  <td class="p-3" :class="r.no_next ? 'text-error' : 'text-muted'">{{ fmt(r.no_next) }}</td>
-                  <td class="p-3" :class="r.overdue ? 'text-error' : 'text-muted'">{{ fmt(r.overdue) }}</td>
-                  <td class="p-3" :class="r.stale ? 'text-warning' : 'text-muted'">{{ fmt(r.stale) }}</td>
-                  <td class="p-3 text-muted">{{ fmt(r.no_value) }}</td>
-                  <td class="p-3" :class="r.untouched_leads ? 'text-warning' : 'text-muted'">{{ fmt(r.untouched_leads) }}</td>
-                  <td class="p-3"><UButton size="xs" color="neutral" variant="outline" :label="t('crm.kpi.hygiene.details')" :disabled="!r.open_deals" @click="showHygiene(r)" /></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="text-xs text-muted">{{ t("crm.kpi.hygiene.note") }}</p>
+          <template v-else>
+            <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <KStatsCard :title="t('crm.kpi.hygiene.teamScore')" :value="hygTotals.score === null ? '—' : `${hygTotals.score}%`" icon="i-lucide-sparkles" :tone="hygTotals.score === null ? 'default' : hygTotals.score >= 70 ? 'success' : hygTotals.score >= 40 ? 'warning' : 'error'" />
+              <KStatsCard :title="t('crm.kpi.hygiene.open')" :value="fmt(hygTotals.open)" icon="i-lucide-handshake" />
+              <KStatsCard :title="t('crm.kpi.hygiene.noNext')" :value="fmt(hygTotals.noNext)" icon="i-lucide-calendar-x" :tone="hygTotals.noNext ? 'error' : 'success'" />
+              <KStatsCard :title="t('crm.kpi.hygiene.overdue')" :value="fmt(hygTotals.overdue)" icon="i-lucide-alarm-clock" :tone="hygTotals.overdue ? 'error' : 'success'" />
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-default">
+              <table class="w-full min-w-[820px] text-sm">
+                <thead class="bg-elevated/60 text-start text-xs text-muted">
+                  <tr>
+                    <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.score") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.open") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noNext") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.overdue") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.stale") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.noValue") }}</th>
+                    <th class="p-3 text-start">{{ t("crm.kpi.hygiene.untouched") }}</th>
+                    <th class="p-3" />
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-default">
+                  <tr v-for="r in [...hygiene].sort((a, b) => (score(a) ?? 101) - (score(b) ?? 101))" :key="r.user_id" :class="isMe(r.user_id) ? 'bg-primary/5' : ''">
+                    <td class="p-3 font-medium">{{ r.full_name }} <KBadge v-if="isMe(r.user_id)" tone="primary" :label="t('crm.kpi.you')" /></td>
+                    <td class="min-w-36 p-3">
+                      <template v-if="score(r) !== null">
+                        <div class="flex items-center gap-2">
+                          <span class="w-10 font-semibold" :class="{ success: 'text-success', warning: 'text-warning', error: 'text-error', neutral: '' }[scoreColor(score(r))]">{{ score(r) }}%</span>
+                          <div class="h-1.5 w-20 overflow-hidden rounded-full bg-elevated"><div class="h-full rounded-full" :class="{ success: 'bg-success', warning: 'bg-warning', error: 'bg-error', neutral: 'bg-primary' }[scoreColor(score(r))]" :style="{ width: `${score(r)}%` }" /></div>
+                        </div>
+                      </template>
+                      <span v-else class="text-muted">—</span>
+                    </td>
+                    <td class="p-3">{{ fmt(r.open_deals) }}<div v-if="r.open_value" class="text-xs text-muted">{{ money(Math.round(Number(r.open_value))) }}</div></td>
+                    <td class="p-3" :class="r.no_next ? 'font-medium text-error' : 'text-muted'">{{ fmt(r.no_next) }}</td>
+                    <td class="p-3" :class="r.overdue ? 'font-medium text-error' : 'text-muted'">{{ fmt(r.overdue) }}</td>
+                    <td class="p-3" :class="r.stale ? 'font-medium text-warning' : 'text-muted'">{{ fmt(r.stale) }}</td>
+                    <td class="p-3 text-muted">{{ fmt(r.no_value) }}</td>
+                    <td class="p-3" :class="r.untouched_leads ? 'font-medium text-warning' : 'text-muted'">{{ fmt(r.untouched_leads) }}</td>
+                    <td class="p-3"><UButton size="xs" color="neutral" variant="outline" :label="t('crm.kpi.hygiene.details')" :disabled="!r.open_deals" @click="showHygiene(r)" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-xs text-muted">{{ t("crm.kpi.hygiene.note") }}</p>
+          </template>
         </template>
 
         <div v-if="tab !== 'hygiene' && status === 'pending'" class="flex justify-center py-10"><UIcon name="i-lucide-loader-2" class="size-6 animate-spin text-muted" /></div>
 
         <template v-else-if="tab !== 'hygiene'">
-          <p v-if="tab === 'tele' ? !teleRows.length : !salesRows.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
+          <p v-if="!shownRows.length" class="py-10 text-center text-muted">{{ t("crm.kpi.empty") }}</p>
 
-          <div v-else class="overflow-x-auto rounded-lg border border-default">
-            <table class="w-full min-w-[720px] text-sm">
-              <thead class="bg-elevated/60 text-start text-xs text-muted">
-                <tr>
-                  <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
-                  <th v-for="c in (tab === 'tele' ? teleRows[0] : salesRows[0])!.cells" :key="c.key" class="p-3 text-start">
-                    {{ t(`crm.kpi.cols.${c.key}`) }}
-                  </th>
-                  <th v-if="tab === 'tele' && canScore" class="p-3" />
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-default">
-                <tr v-for="row in tab === 'tele' ? teleRows : salesRows" :key="row.r.user_id">
-                  <td class="p-3 font-medium">{{ row.r.full_name }}</td>
-                  <td v-for="c in row.cells" :key="c.key" class="p-3">
-                    <div class="text-lg font-semibold" :class="toneClass[c.tone]">{{ c.value }}</div>
-                    <div class="text-xs text-muted">{{ t("crm.kpi.target") }}: {{ c.target }}</div>
-                    <div v-if="c.sub" class="text-xs text-muted">{{ c.sub }}</div>
-                  </td>
-                  <td v-if="tab === 'tele' && canScore" class="p-3">
-                    <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-clipboard-check" :label="t('crm.kpi.addScore')" @click="openScore(row.r as TeleRow)" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <template v-else>
+            <!-- the team at a glance -->
+            <div class="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              <UPageCard v-for="c in summary" :key="c.key" class="kords-card" :ui="{ container: 'gap-y-2 p-4 sm:p-4' }">
+                <div class="flex items-center gap-2 text-xs text-muted"><UIcon :name="summaryIcon[c.key] ?? 'i-lucide-gauge'" class="size-4" />{{ t(`crm.kpi.cols.${c.key}`) }}</div>
+                <div class="text-2xl font-bold" :class="toneClass[c.tone]">{{ c.value }}</div>
+                <div class="relative h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+                  <div class="h-full rounded-full" :class="barClass[c.tone]" :style="{ width: `${Math.min(100, (c.ratio ?? 0) * 100)}%` }" />
+                  <span v-if="unit === 'total' && elapsed < 1 && c.ratio !== null" class="absolute inset-y-0 w-0.5 bg-inverted/70" :style="{ insetInlineStart: `${elapsed * 100}%` }" />
+                </div>
+                <div class="flex justify-between text-xs text-muted"><span>{{ t("crm.kpi.target") }}: {{ c.target }}</span><span v-if="c.ratio !== null">{{ Math.round(c.ratio * 100) }}%</span></div>
+              </UPageCard>
+            </div>
 
-          <p class="text-xs text-muted">{{ t(tab === "tele" ? "crm.kpi.noteTele" : "crm.kpi.noteSales") }}</p>
+            <!-- every person against their targets -->
+            <div class="overflow-x-auto rounded-lg border border-default">
+              <table class="w-full min-w-[760px] text-sm">
+                <thead class="bg-elevated/60 text-start text-xs text-muted">
+                  <tr>
+                    <th class="p-3 text-start">{{ t("crm.kpi.person") }}</th>
+                    <th v-for="c in shownRows[0]!.cells" :key="c.key" class="p-3 text-start">{{ t(`crm.kpi.cols.${c.key}`) }}</th>
+                    <th v-if="tab === 'tele' && canScore" class="p-3" />
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-default">
+                  <tr v-for="(row, i) in shownRows" :key="row.r.user_id" :class="isMe(row.r.user_id) ? 'bg-primary/5' : ''">
+                    <td class="min-w-44 p-3 align-top">
+                      <div class="flex items-center gap-2">
+                        <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold" :class="sortBy === 'perf' && i < 3 && row.score !== null ? 'bg-warning/15 text-warning' : 'bg-elevated text-muted'">{{ i + 1 }}</span>
+                        <span class="font-medium">{{ row.r.full_name }}</span>
+                        <KBadge v-if="isMe(row.r.user_id)" tone="primary" :label="t('crm.kpi.you')" />
+                      </div>
+                      <div v-if="row.score !== null" class="mt-1 text-xs" :class="{ success: 'text-success', warning: 'text-warning', error: 'text-error', neutral: 'text-muted' }[ringTone(row.score)]">{{ t("crm.kpi.overall", { n: row.score }) }}</div>
+                    </td>
+                    <td v-for="c in row.cells" :key="c.key" class="min-w-32 p-3 align-top">
+                      <div class="text-lg font-semibold leading-tight" :class="toneClass[c.tone]">{{ c.value }}</div>
+                      <div class="relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-elevated">
+                        <div class="h-full rounded-full" :class="barClass[c.tone]" :style="{ width: `${Math.min(100, (c.ratio ?? 0) * 100)}%` }" />
+                        <span v-if="unit === 'total' && elapsed < 1 && c.ratio !== null && c.key !== 'firstContact'" class="absolute inset-y-0 w-0.5 bg-inverted/70" :style="{ insetInlineStart: `${elapsed * 100}%` }" />
+                      </div>
+                      <div class="mt-1 text-xs text-muted">{{ t("crm.kpi.target") }}: {{ c.target }}<span v-if="c.ratio !== null"> · {{ Math.round(c.ratio * 100) }}%</span></div>
+                      <div v-if="c.sub" class="text-xs text-muted">{{ c.sub }}</div>
+                    </td>
+                    <td v-if="tab === 'tele' && canScore" class="p-3 align-top">
+                      <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-clipboard-check" :label="t('crm.kpi.addScore')" @click="openScore(row.r as unknown as TeleRow)" />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p class="text-xs text-muted">{{ t(tab === "tele" ? "crm.kpi.noteTele" : "crm.kpi.noteSales") }}</p>
+          </template>
         </template>
       </div>
 

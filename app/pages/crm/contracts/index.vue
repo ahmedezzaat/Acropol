@@ -117,6 +117,43 @@ const paged = computed(() => rows.value.slice((pagination.page - 1) * pagination
 const contractValueOf = (c: ContractRow) => (c.value != null ? Number(c.value) : c.deal?.value != null ? Number(c.deal.value) : null);
 const money = (v: number) => formatReportMoney(v, t("common.currency"));
 const totalValue = computed(() => rows.value.reduce((n, c) => n + (contractValueOf(c) ?? 0), 0));
+// ---- The summary above the list: it follows the search and the period
+const valued = computed(() => rows.value.filter((c) => contractValueOf(c) !== null));
+const averageValue = computed(() => (valued.value.length ? Math.round(totalValue.value / valued.value.length) : 0));
+const noDateCount = computed(() => rows.value.filter((c) => !c.signed_on).length);
+const noValueCount = computed(() => rows.value.length - valued.value.length);
+// a contract with several agents is shared between them
+const byAgent = computed(() => {
+  const m = new Map<string, { value: number; count: number }>();
+  for (const c of rows.value) {
+    const agents = agentsOf(c);
+    const names = agents.length ? agents : [t("crm.contracts.summary.noAgent")];
+    for (const n of names) {
+      const row = m.get(n) ?? { value: 0, count: 0 };
+      row.value += (contractValueOf(c) ?? 0) / names.length;
+      row.count += 1 / names.length;
+      m.set(n, row);
+    }
+  }
+  return [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.value - a.value).slice(0, 5);
+});
+const byAgentMax = computed(() => Math.max(1, ...byAgent.value.map((r) => r.value)));
+// the last six months that have contracts (by the contract's date)
+const byMonth = computed(() => {
+  const m = new Map<string, { value: number; count: number }>();
+  for (const c of rows.value) {
+    if (!c.signed_on) continue;
+    const key = c.signed_on.slice(0, 7);
+    const row = m.get(key) ?? { value: 0, count: 0 };
+    row.value += contractValueOf(c) ?? 0;
+    row.count += 1;
+    m.set(key, row);
+  }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6).map(([key, v]) => ({ label: `${key.slice(5)}/${key.slice(2, 4)}`, ...v }));
+});
+const byMonthMax = computed(() => Math.max(1, ...byMonth.value.map((r) => r.value)));
+const nf = new Intl.NumberFormat("en-US");
+
 // the contract file: a short-lived link that saves it under its own name
 const toast = useToast();
 // ---- delete a contract (its file goes too; the customer's products stay, only unlinked from it)
@@ -191,6 +228,39 @@ const customerTitle = (c: ContractRow) => c.customer?.company || c.customer?.nam
       </div>
       <p v-else-if="!rows.length" class="kords-card p-10 text-center text-sm text-muted">{{ t("crm.contracts.empty") }}</p>
       <template v-else>
+        <!-- Summary: what the list below adds up to -->
+        <div class="mb-4 space-y-4">
+          <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <KStatsCard :title="t('crm.contracts.summary.count')" :value="nf.format(rows.length)" icon="i-lucide-file-signature" />
+            <KStatsCard :title="t('crm.contracts.summary.total')" :value="money(totalValue)" icon="i-lucide-banknote" tone="success" />
+            <KStatsCard :title="t('crm.contracts.summary.average')" :value="money(averageValue)" icon="i-lucide-trending-up" />
+            <KStatsCard :title="t('crm.contracts.summary.top')" :value="byAgent[0]?.name ?? '—'" icon="i-lucide-trophy">
+              <div v-if="byAgent[0]" class="text-xs text-muted">{{ money(Math.round(byAgent[0].value)) }}</div>
+            </KStatsCard>
+          </div>
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div class="kords-card space-y-3 p-4">
+              <h3 class="text-sm font-semibold text-highlighted">{{ t("crm.contracts.summary.byMonth") }}</h3>
+              <p v-if="!byMonth.length" class="text-sm text-muted">{{ t("crm.contracts.summary.noMonths") }}</p>
+              <div v-for="r in byMonth" :key="r.label" class="space-y-1">
+                <div class="flex items-baseline justify-between gap-2 text-xs"><span class="text-highlighted"><bdi dir="ltr">{{ r.label }}</bdi> <span class="text-muted">· {{ t("crm.contracts.summary.n", { n: r.count }) }}</span></span><span class="font-medium text-highlighted">{{ money(r.value) }}</span></div>
+                <div class="h-2 w-full overflow-hidden rounded-full bg-elevated"><div class="h-full rounded-full bg-primary" :style="{ width: `${(r.value / byMonthMax) * 100}%` }" /></div>
+              </div>
+            </div>
+            <div class="kords-card space-y-3 p-4">
+              <h3 class="text-sm font-semibold text-highlighted">{{ t("crm.contracts.summary.byAgent") }}</h3>
+              <div v-for="(r, i) in byAgent" :key="r.name" class="space-y-1">
+                <div class="flex items-baseline justify-between gap-2 text-xs"><span class="text-highlighted">{{ i + 1 }}. {{ r.name }} <span class="text-muted">· {{ t("crm.contracts.summary.n", { n: Math.round(r.count * 10) / 10 }) }}</span></span><span class="font-medium text-highlighted">{{ money(Math.round(r.value)) }}</span></div>
+                <div class="h-2 w-full overflow-hidden rounded-full bg-elevated"><div class="h-full rounded-full bg-success" :style="{ width: `${(r.value / byAgentMax) * 100}%` }" /></div>
+              </div>
+            </div>
+          </div>
+          <div v-if="noDateCount || noValueCount" class="flex flex-wrap gap-2">
+            <KBadge v-if="noDateCount" tone="warning" icon="i-lucide-calendar-x" :label="t('crm.contracts.summary.noDate', { n: noDateCount })" />
+            <KBadge v-if="noValueCount" tone="warning" icon="i-lucide-circle-help" :label="t('crm.contracts.summary.noValue', { n: noValueCount })" />
+          </div>
+        </div>
+
         <!-- Phone: cards -->
         <div class="space-y-2 md:hidden">
           <NuxtLink v-for="c in paged" :key="c.id" :to="`/crm/contracts/${c.id}`" class="kords-kcard block border border-default bg-default p-3">
