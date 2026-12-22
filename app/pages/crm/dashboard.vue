@@ -242,14 +242,31 @@ const __ad10 = useAsyncData<TaskRow[]>(
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
     let q = sb.from("tasks").select("id, title, priority, deadline, assigned_to").neq("status", "done").not("deadline", "is", null).lte("deadline", endOfToday.toISOString()).order("deadline").limit(500);
-    if (taskScope.value === "mine" && me.value) q = q.eq("assigned_to", me.value);
+    // those who may not see everyone's get only their own; the others get all of them and choose below
+    if (!canAllTasks.value && me.value) q = q.eq("assigned_to", me.value);
     const { data, error } = await q;
     if (error) throw error;
     return (data ?? []) as TaskRow[];
   },
-  { watch: [taskScope] },
 );
-const { data: taskRows } = __ad10;
+const { data: allTaskRows } = __ad10;
+const taskRows = computed(() => (taskScope.value === "mine" && me.value ? (allTaskRows.value ?? []).filter((x) => x.assigned_to === me.value) : (allTaskRows.value ?? [])));
+// per person: how many are late and how many are due today (always everyone's, for those who may see them)
+const tasksTab = ref<"list" | "users">("list");
+const tasksTabs = computed(() => [
+  { label: t("crm.dashboard.tasksTabList"), value: "list" },
+  { label: t("crm.dashboard.tasksTabUsers"), value: "users" },
+]);
+const tasksByUser = computed(() => {
+  const m = new Map<string, { name: string; late: number; today: number }>();
+  for (const x of allTaskRows.value ?? []) {
+    let r = m.get(x.assigned_to);
+    if (!r) m.set(x.assigned_to, (r = { name: profileLabel(x.assigned_to), late: 0, today: 0 }));
+    if (new Date(x.deadline).getTime() < Date.now()) r.late++;
+    else r.today++;
+  }
+  return [...m.values()].sort((a, b) => b.late - a.late || b.today - a.today);
+});
 const overdueTasks = computed(() => (taskRows.value ?? []).filter((x) => new Date(x.deadline).getTime() < Date.now()));
 const todayTasks = computed(() => (taskRows.value ?? []).filter((x) => new Date(x.deadline).getTime() >= Date.now()));
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
@@ -298,6 +315,29 @@ const visitsAwaiting = computed(() => (visitData.value?.visits ?? []).filter(awa
 const visitsToday = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date === todayIso));
 const visitsWeek = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date > todayIso && v.visit_date <= weekIso));
 const visitsUnclosed = computed(() => (visitData.value?.visits ?? []).filter((v) => v.status === "approved" && v.visit_date < todayIso));
+// per person who asked for the visit: what is open (waiting for a decision, approved and not closed, today, within the week)
+const visitsTab = ref<"list" | "users">("list");
+const visitsTabs = computed(() => [
+  { label: t("crm.dashboard.visitsTabList"), value: "list" },
+  { label: t("crm.dashboard.visitsTabUsers"), value: "users" },
+]);
+const visitsByUser = computed(() => {
+  const m = new Map<string, { name: string; awaiting: number; unclosed: number; soon: number; total: number }>();
+  const row = (id: string | null) => {
+    const k = id ?? "";
+    let r = m.get(k);
+    if (!r) m.set(k, (r = { name: id ? profileLabel(id) : t("common.unassigned"), awaiting: 0, unclosed: 0, soon: 0, total: 0 }));
+    return r;
+  };
+  for (const v of visitData.value?.visits ?? []) {
+    const r = row(v.requested_by);
+    r.total++;
+    if (v.status !== "approved") r.awaiting++;
+    else if (v.visit_date < todayIso) r.unclosed++;
+    else if (v.visit_date <= weekIso) r.soon++;
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+});
 const visitList = computed(() => [...visitsAwaiting.value.map((v) => ({ v, tag: "awaiting" as const })), ...[...visitsUnclosed.value].reverse().map((v) => ({ v, tag: "unclosed" as const })), ...visitsToday.value.map((v) => ({ v, tag: "today" as const })), ...visitsWeek.value.map((v) => ({ v, tag: "soon" as const }))].slice(0, 6));
 
 // price offers made in the period (the latest revision of each offer counts once)
@@ -333,6 +373,77 @@ const offersLatest = computed(() => {
 const offersValue = computed(() => offersLatest.value.reduce((n, o) => n + Number(o.total), 0));
 const offerRef = (o: OfferRow) => solarRef(o.seq, o.revision, o.category);
 
+// every price offer, from the system or filed by the technical office: a deal counts once, on the day of its first offer, for the agent of the deal
+const __ad13 = useAsyncData<{ deal_id: string; at: string; seller: string | null; title: string | null; value: number | null }[]>("dashboard-offer-firsts", async () => {
+  if (!canOffers.value) return [];
+  const [made, filed] = await Promise.all([
+    fetchAll<{ deal_id: string | null; created_at: string; total?: number; revision?: number }>((from, to) => sb.from("solar_quotations").select("deal_id, created_at, total, revision").order("id").range(from, to)),
+    fetchAll<{ deal_id: string | null; created_at: string }>((from, to) => sb.from("deal_attachments").select("deal_id, created_at").eq("kind", "quote").order("id").range(from, to)),
+  ]);
+  // the value of an offer: the total of the system's latest revision for the deal, else the deal's own value (the files of the technical office carry none)
+  const sysValue = new Map<string, { rev: number; total: number }>();
+  for (const r of made) {
+    if (!r.deal_id || r.total == null) continue;
+    const cur = sysValue.get(r.deal_id);
+    if (!cur || (r.revision ?? 0) > cur.rev) sysValue.set(r.deal_id, { rev: r.revision ?? 0, total: Number(r.total) });
+  }
+  const first = new Map<string, string>();
+  for (const r of [...made, ...filed]) {
+    if (!r.deal_id) continue;
+    const cur = first.get(r.deal_id);
+    if (!cur || r.created_at < cur) first.set(r.deal_id, r.created_at);
+  }
+  const ids = [...first.keys()];
+  const seller = new Map<string, string | null>();
+  const titles = new Map<string, string | null>();
+  const dealValue = new Map<string, number | null>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data } = await sb.from("deals").select("id, assigned_to, title, value").in("id", ids.slice(i, i + 150));
+    for (const d of (data ?? []) as { id: string; assigned_to: string | null; title: string | null; value: number | null }[]) {
+      dealValue.set(d.id, d.value != null && Number(d.value) > 0 ? Number(d.value) : null);
+      seller.set(d.id, d.assigned_to);
+      titles.set(d.id, d.title);
+    }
+  }
+  return ids.map((id) => ({ deal_id: id, at: first.get(id)!, seller: seller.get(id) ?? null, title: titles.get(id) ?? null, value: sysValue.get(id)?.total ?? dealValue.get(id) ?? null }));
+});
+const { data: offerFirsts } = __ad13;
+const offersInPeriod = computed(() => (offerFirsts.value ?? []).filter((x) => x.at >= rangeStartIso(fromDate.value) && x.at <= rangeEndIso(toDate.value)));
+const offersBySeller = computed(() => {
+  const m = new Map<string, { n: number; value: number }>();
+  for (const x of offersInPeriod.value) {
+    const r = m.get(x.seller ?? "") ?? { n: 0, value: 0 };
+    r.n++;
+    r.value += x.value ?? 0;
+    m.set(x.seller ?? "", r);
+  }
+  return [...m.entries()].map(([id, r]) => ({ name: id ? profileLabel(id) : t("common.unassigned"), ...r })).sort((a, b) => b.n - a.n);
+});
+// by product: the deal's title is its products, joined by "،"; a deal with several counts under each
+const offersByProduct = computed(() => {
+  const m = new Map<string, { n: number; value: number }>();
+  for (const x of offersInPeriod.value) {
+    const names = [...new Set((x.title ?? "").split(/[،,]\s*/).map((n) => n.trim()).filter(Boolean))];
+    for (const n of names.length ? names : [t("crm.dashboard.offersNoProduct")]) {
+      const r = m.get(n) ?? { n: 0, value: 0 };
+      r.n++;
+      r.value += x.value ?? 0;
+      m.set(n, r);
+    }
+  }
+  return [...m.entries()].map(([name, r]) => ({ name, ...r })).sort((a, b) => b.n - a.n);
+});
+const offersByProductMax = computed(() => Math.max(1, ...offersByProduct.value.map((r) => r.n)));
+const offersTab = ref<"seller" | "latest" | "product">("seller");
+const offersTabs = computed(() => [
+  { label: t("crm.dashboard.offersTabSeller"), value: "seller" },
+  { label: t("crm.dashboard.offersTabLatest"), value: "latest" },
+  { label: t("crm.dashboard.offersTabProduct"), value: "product" },
+]);
+const offersTotalValue = computed(() => offersInPeriod.value.reduce((n, x) => n + (x.value ?? 0), 0));
+const offersNoValue = computed(() => offersInPeriod.value.filter((x) => x.value == null).length);
+const offersBySellerMax = computed(() => Math.max(1, ...offersBySeller.value.map((r) => r.n)));
+
 // the three attention cards: content from the top, long names shrink instead of spilling out
 const attnUi = { container: "justify-start gap-y-3", wrapper: "w-full min-w-0", body: "w-full min-w-0" };
 
@@ -344,7 +455,7 @@ const tabItems = computed(() => [
 ]);
 
 // Load everything at once instead of one request after another.
-await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad8, __ad9, __ad10, __ad11, __ad12]);
+await Promise.all([__ad1, __ad2, __ad3, __ad4, __ad5, __ad6, __ad7, __ad8, __ad9, __ad10, __ad11, __ad12, __ad13]);
 
 const isLoading = computed(
   () => !loaded.value || leadsStatus.value === "pending" || dealsStatus.value === "pending",
@@ -603,8 +714,21 @@ const dealsByTeam = computed<TeamCount[]>(() => {
                 </div>
                 <div class="text-2xl font-bold" :class="overdueTasks.length ? 'text-error' : 'text-success'">{{ overdueTasks.length }}</div>
               </div>
-              <USelect v-if="canAllTasks" v-model="taskScope" :items="[{ label: t('crm.dashboard.taskScopeMine'), value: 'mine' }, { label: t('crm.dashboard.taskScopeAll'), value: 'all' }]" value-key="value" size="xs" class="w-40 self-start" />
-              <p v-if="!taskList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.tasksNone") }}</p>
+              <USelect v-if="canAllTasks && tasksTab === 'list'" v-model="taskScope" :items="[{ label: t('crm.dashboard.taskScopeMine'), value: 'mine' }, { label: t('crm.dashboard.taskScopeAll'), value: 'all' }]" value-key="value" size="xs" class="w-40 self-start" />
+              <UTabs v-if="canAllTasks" v-model="tasksTab" :items="tasksTabs" :content="false" size="xs" class="w-full" />
+              <template v-if="canAllTasks && tasksTab === 'users'">
+                <p v-if="!tasksByUser.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.tasksNone") }}</p>
+                <ul v-else class="divide-y divide-default">
+                  <li v-for="r in tasksByUser.slice(0, 10)" :key="r.name" class="flex items-center justify-between gap-2 py-2 text-sm">
+                    <span class="min-w-0 truncate text-highlighted">{{ r.name }}</span>
+                    <span class="flex shrink-0 items-center gap-1">
+                      <KBadge v-if="r.late" tone="error" :label="t('crm.dashboard.tasksLateN', { n: r.late })" />
+                      <KBadge v-if="r.today" tone="warning" :label="t('crm.dashboard.tasksTodayN', { n: r.today })" />
+                    </span>
+                  </li>
+                </ul>
+              </template>
+              <p v-else-if="!taskList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.tasksNone") }}</p>
               <ul v-else class="divide-y divide-default">
                 <li v-for="x in taskList" :key="x.id" class="flex items-center justify-between gap-2 py-2 text-sm">
                   <div class="min-w-0">
@@ -635,7 +759,22 @@ const dealsByTeam = computed<TeamCount[]>(() => {
                 <KBadge v-if="visitsAwaiting.length" tone="warning" :label="t('crm.dashboard.visitsAwaiting', { n: visitsAwaiting.length })" />
                 <KBadge v-if="visitsUnclosed.length" tone="error" :label="t('crm.dashboard.visitsUnclosed', { n: visitsUnclosed.length })" />
               </div>
-              <p v-if="!visitList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.visitsNone") }}</p>
+              <UTabs v-model="visitsTab" :items="visitsTabs" :content="false" size="xs" class="w-full" />
+              <template v-if="visitsTab === 'users'">
+                <p v-if="!visitsByUser.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.visitsNone") }}</p>
+                <ul v-else class="divide-y divide-default">
+                  <li v-for="r in visitsByUser.slice(0, 10)" :key="r.name" class="flex items-center justify-between gap-2 py-2 text-sm">
+                    <span class="min-w-0 truncate text-highlighted">{{ r.name }}</span>
+                    <span class="flex shrink-0 items-center gap-1">
+                      <KBadge v-if="r.awaiting" tone="warning" :label="t('crm.dashboard.visitsAwaiting', { n: r.awaiting })" />
+                      <KBadge v-if="r.unclosed" tone="error" :label="t('crm.dashboard.visitsUnclosed', { n: r.unclosed })" />
+                      <KBadge v-if="r.soon" tone="neutral" :label="t('crm.dashboard.visitsSoon', { n: r.soon })" />
+                      <span class="ms-1 w-6 text-end font-semibold text-highlighted">{{ r.total }}</span>
+                    </span>
+                  </li>
+                </ul>
+              </template>
+              <p v-else-if="!visitList.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.visitsNone") }}</p>
               <ul v-else class="divide-y divide-default">
                 <li v-for="x in visitList" :key="x.v.id" class="flex items-center justify-between gap-2 py-2 text-sm">
                   <div class="flex min-w-0 items-center gap-2">
@@ -658,23 +797,34 @@ const dealsByTeam = computed<TeamCount[]>(() => {
                   <span class="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary"><UIcon name="i-lucide-file-text" class="size-5" /></span>
                   <div>
                     <div class="text-sm font-semibold text-highlighted">{{ t("crm.dashboard.offersTitle") }}</div>
-                    <div class="text-xs text-muted">{{ t("crm.dashboard.offersSummary", { value: money(offersValue) }) }}</div>
+                    <div class="text-xs text-muted">{{ offersTab === "latest" ? t("crm.dashboard.offersLatestSummary", { value: money(offersValue) }) : t("crm.dashboard.offersBySellerHint") }}</div>
                   </div>
                 </div>
-                <div class="text-2xl font-bold text-highlighted">{{ offersLatest.length }}</div>
+                <div class="text-2xl font-bold text-highlighted">{{ offersInPeriod.length }}</div>
               </div>
-              <p v-if="!offersLatest.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.offersNone") }}</p>
-              <ul v-else class="divide-y divide-default">
-                <li v-for="o in offersLatest.slice(0, 6)" :key="o.id">
-                  <NuxtLink :to="`/print/solar-offer/${o.id}`" class="flex items-center justify-between gap-2 py-2 text-sm hover:text-primary">
-                    <div class="min-w-0">
-                      <div class="truncate text-highlighted">{{ o.client_name }}</div>
-                      <div class="text-xs text-muted"><bdi dir="ltr">{{ offerRef(o) }}</bdi> · <bdi dir="ltr">{{ o.system_kwp }} kWp</bdi></div>
-                    </div>
-                    <span class="shrink-0 font-medium text-highlighted">{{ money(Number(o.total)) }}</span>
-                  </NuxtLink>
+              <UTabs v-model="offersTab" :items="offersTabs" :content="false" size="xs" class="w-full" />
+              <template v-if="offersTab === 'latest'">
+                <p v-if="!offersLatest.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.offersNone") }}</p>
+                <ul v-else class="divide-y divide-default">
+                  <li v-for="o in offersLatest.slice(0, 6)" :key="o.id">
+                    <NuxtLink :to="`/print/solar-offer/${o.id}`" class="flex items-center justify-between gap-2 py-2 text-sm hover:text-primary">
+                      <div class="min-w-0">
+                        <div class="truncate text-highlighted">{{ o.client_name }}</div>
+                        <div class="text-xs text-muted"><bdi dir="ltr">{{ offerRef(o) }}</bdi> · <bdi dir="ltr">{{ o.system_kwp }} kWp</bdi></div>
+                      </div>
+                      <span class="shrink-0 font-medium text-highlighted">{{ money(Number(o.total)) }}</span>
+                    </NuxtLink>
+                  </li>
+                </ul>
+              </template>
+              <p v-else-if="!offersInPeriod.length" class="py-3 text-sm text-muted">{{ t("crm.dashboard.offersNone") }}</p>
+              <ul v-else class="space-y-2">
+                <li v-for="r in (offersTab === 'seller' ? offersBySeller : offersByProduct).slice(0, 8)" :key="r.name" class="space-y-1">
+                  <div class="flex items-baseline justify-between gap-2 text-sm"><span class="truncate text-highlighted">{{ r.name }}</span><span class="shrink-0 text-highlighted"><span class="font-semibold">{{ r.n }}</span><span v-if="r.value" class="text-xs text-muted"> · {{ money(r.value) }}</span></span></div>
+                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-elevated"><div class="h-full rounded-full bg-primary" :style="{ width: `${(r.n / (offersTab === 'seller' ? offersBySellerMax : offersByProductMax)) * 100}%` }" /></div>
                 </li>
               </ul>
+              <p v-if="offersTab !== 'latest' && offersInPeriod.length" class="text-xs text-muted">{{ t("crm.dashboard.offersValueNote", { total: money(offersTotalValue), none: offersNoValue }) }}</p>
               <UButton to="/crm/offers" :label="t('crm.dashboard.viewAll')" color="neutral" variant="link" size="sm" trailing-icon="i-lucide-arrow-left" class="self-start px-0" />
             </UPageCard>
           </div>

@@ -1251,10 +1251,23 @@
         "soon": "Soon"
       },
       "offersTitle": "Price offers",
-      "offersSummary": "worth {value} in this period",
       "offersNone": "No price offers in this period.",
       "tabSales": "Sales",
-      "tabPipeline": "Deals & customers"
+      "tabPipeline": "Deals & customers",
+      "offersTabSeller": "By salesperson",
+      "offersTabLatest": "Latest",
+      "offersTabProduct": "By product",
+      "offersNoProduct": "No product",
+      "offersLatestSummary": "System offers in this period worth {value}",
+      "offersBySellerHint": "System and technical-office offers · a deal counts once, on the day of its first offer",
+      "visitsTabList": "List",
+      "visitsTabUsers": "By user",
+      "visitsSoon": "{n} upcoming",
+      "tasksTabList": "List",
+      "tasksTabUsers": "By user",
+      "tasksLateN": "{n} late",
+      "tasksTodayN": "{n} due today",
+      "offersValueNote": "Total value {total} · from the system offer (latest revision), else the deal's value · {none} offers with no recorded value"
     },
     "calendar": {
       "title": "Calendar",

@@ -1251,10 +1251,23 @@
         "soon": "قريبًا"
       },
       "offersTitle": "عروض الأسعار",
-      "offersSummary": "بقيمة {value} في هذه الفترة",
       "offersNone": "لا توجد عروض أسعار في هذه الفترة.",
       "tabSales": "المبيعات",
-      "tabPipeline": "الصفقات والعملاء"
+      "tabPipeline": "الصفقات والعملاء",
+      "offersTabSeller": "حسب البائع",
+      "offersTabLatest": "آخر العروض",
+      "offersTabProduct": "حسب المنتج",
+      "offersNoProduct": "بدون منتج",
+      "offersLatestSummary": "عروض النظام في هذه الفترة بقيمة {value}",
+      "offersBySellerHint": "عروض النظام والمكتب الفني · الصفقة تُحسب مرة، في يوم أول عرض لها",
+      "visitsTabList": "القائمة",
+      "visitsTabUsers": "حسب المستخدم",
+      "visitsSoon": "{n} قادمة",
+      "tasksTabList": "القائمة",
+      "tasksTabUsers": "حسب المستخدم",
+      "tasksLateN": "{n} متأخرة",
+      "tasksTodayN": "{n} مستحقة اليوم",
+      "offersValueNote": "إجمالي القيمة {total} · القيمة من عرض النظام (آخر مراجعة)، وإلا من قيمة الصفقة · {none} عرض بلا قيمة مسجلة"
     },
     "calendar": {
       "title": "التقويم",
