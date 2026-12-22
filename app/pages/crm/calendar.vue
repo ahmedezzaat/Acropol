@@ -39,6 +39,7 @@ interface ActivityTypeRow {
   key: string;
   name: string;
   icon: string;
+  require_next: boolean;
 }
 
 interface Profile {
@@ -102,7 +103,7 @@ const { data: stages } = await useAsyncData<Stage[]>("crm-calendar-stages", asyn
 });
 
 const { data: activityTypeRows } = await useAsyncData<ActivityTypeRow[]>("crm-calendar-activity-types", async () => {
-  const { data, error } = await supabase.from("activity_types").select("key, name, icon").order("sort_order");
+  const { data, error } = await supabase.from("activity_types").select("key, name, icon, require_next").order("sort_order");
   if (error) throw error;
   return data ?? [];
 });
@@ -243,9 +244,12 @@ const completionNote = ref("");
 const nextActivityType = ref("");
 const completing = ref(false);
 
-const needsNextAction = computed(
-  () => !!completingActivity.value && !dealIsClosed(completingActivity.value.deal_id),
-);
+// the next activity: required while the deal is open, if the type of the activity says so (admin > activity types); else it is the person's choice
+const scheduleNext = ref(false);
+const dealOpen = computed(() => !!completingActivity.value && !dealIsClosed(completingActivity.value.deal_id));
+const nextRequired = computed(() => dealOpen.value && (composerTypes.value.find((x) => x.key === completingActivity.value?.type)?.require_next ?? true));
+const nextOptional = computed(() => dealOpen.value && !nextRequired.value);
+const needsNextAction = computed(() => nextRequired.value || (nextOptional.value && scheduleNext.value));
 const completeSubmitDisabled = computed(() => {
   if (!completionNote.value.trim()) return true;
   if (!needsNextAction.value) return false;
@@ -275,6 +279,7 @@ function scheduledAtIso(): string | null {
 
 function openCompleteModal(activity: ActivityRow) {
   completingActivity.value = activity;
+  scheduleNext.value = false;
   completionNote.value = "";
   nextActivityType.value = composerTypes.value[0]?.key ?? "";
   const now = new Date();
@@ -423,8 +428,10 @@ async function submitComplete() {
           autofocus
         />
 
+        <USwitch v-if="nextOptional" v-model="scheduleNext" :label="t('crm.deals.timeline.scheduleNextOptional')" />
         <template v-if="needsNextAction">
           <UAlert
+            v-if="nextRequired"
             icon="i-lucide-calendar-clock"
             color="warning"
             variant="subtle"

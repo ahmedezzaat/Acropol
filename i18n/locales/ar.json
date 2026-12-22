@@ -773,7 +773,8 @@
       "addType": "إضافة نوع",
       "newTypeDefault": "نوع جديد",
       "typesSaved": "تم الحفظ",
-      "saveFailed": "فشل الحفظ"
+      "saveFailed": "فشل الحفظ",
+      "requireNext": "إلزام جدولة نشاط تالٍ عند «تحديد كمكتمل» (طالما الصفقة ليست في مرحلة مكسوبة أو خاسرة أو أرشيف)"
     },
     "customerCategories": {
       "title": "تصنيف العملاء",
@@ -1480,7 +1481,8 @@
           "automationActor": "الأتمتة"
         },
         "openActivityExists": "هذه الصفقة لديها نشاط مجدول مفتوح بالفعل. أكمله أولًا ثم جدول النشاط التالي.",
-        "cancelledOnReassign": "أُلغي عند إعادة الإسناد"
+        "cancelledOnReassign": "أُلغي عند إعادة الإسناد",
+        "scheduleNextOptional": "جدولة نشاط تالٍ (اختياري)"
       },
       "reassignTitle": "إعادة إسناد الصفقة",
       "filters": "التصفية",

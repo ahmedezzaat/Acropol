@@ -929,6 +929,7 @@ interface ActivityTypeRow {
   name: string;
   icon: string;
   sort_order: number;
+  require_next: boolean;
 }
 
 const { data: activityTypeRows } = await useAsyncData<ActivityTypeRow[]>(
@@ -1085,7 +1086,13 @@ const completeStageChanged = computed(() => completeStageId.value !== deal.value
 // Whether the deal will still be open after this completion — true if the
 // stage picked in this same modal (which may differ from the deal's
 // current one) isn't a closed stage.
-const needsNextAction = computed(() => !completeStage.value?.is_closed);
+// the next activity: required while the deal stays open, if the type of the activity says so (admin > activity types); else it is the person's choice
+const completingType = ref<string | null>(null);
+const scheduleNext = ref(false);
+const dealStaysOpen = computed(() => !completeStage.value?.is_closed);
+const nextRequired = computed(() => dealStaysOpen.value && (activityTypeRows.value?.find((x) => x.key === completingType.value)?.require_next ?? true));
+const nextOptional = computed(() => dealStaysOpen.value && !nextRequired.value);
+const needsNextAction = computed(() => nextRequired.value || (nextOptional.value && scheduleNext.value));
 
 const completeSubmitDisabled = computed(() => {
   if (!completionNote.value.trim()) return true;
@@ -1221,6 +1228,8 @@ function markComplete(activity: Activity) {
   // queued — so this always routes through the modal (see submitComplete),
   // never a silent direct update.
   completingActivityId.value = activity.id;
+  completingType.value = activity.type;
+  scheduleNext.value = false;
   nextActivityType.value = composerTypes.value[0]?.key ?? "";
   completionNote.value = "";
   completeStageId.value = deal.value?.stage_id ?? null;
@@ -2121,8 +2130,10 @@ function isPastDue(iso: string | null) {
           </UFormField>
         </template>
 
+        <USwitch v-if="nextOptional" v-model="scheduleNext" :label="t('crm.deals.timeline.scheduleNextOptional')" />
         <template v-if="needsNextAction">
           <UAlert
+            v-if="nextRequired"
             icon="i-lucide-calendar-clock"
             color="warning"
             variant="subtle"

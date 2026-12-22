@@ -773,7 +773,8 @@
       "addType": "Add type",
       "newTypeDefault": "New type",
       "typesSaved": "Saved",
-      "saveFailed": "Failed to save"
+      "saveFailed": "Failed to save",
+      "requireNext": "Require scheduling the next activity when this one is marked complete (while the deal is not in a won, lost or archive stage)"
     },
     "customerCategories": {
       "title": "Customer categories",
@@ -1480,7 +1481,8 @@
           "automationActor": "Automation"
         },
         "openActivityExists": "This deal already has an open scheduled activity. Complete it first, then schedule the next one.",
-        "cancelledOnReassign": "Cancelled on reassignment"
+        "cancelledOnReassign": "Cancelled on reassignment",
+        "scheduleNextOptional": "Schedule a next activity (optional)"
       },
       "reassignTitle": "Reassign deal",
       "filters": "Filters",

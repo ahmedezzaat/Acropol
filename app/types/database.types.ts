@@ -646,12 +646,14 @@ export type Database = {
           icon: string;
           sort_order: number;
           created_at: string;
+          require_next: boolean;
         };
         Insert: {
           id?: string;
           key: string;
           name: string;
           icon?: string;
+          require_next?: boolean;
           sort_order?: number;
           created_at?: string;
         };
@@ -660,6 +662,7 @@ export type Database = {
           key?: string;
           name?: string;
           icon?: string;
+          require_next?: boolean;
           sort_order?: number;
           created_at?: string;
         };

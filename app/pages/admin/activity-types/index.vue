@@ -11,6 +11,7 @@ interface TypeRow {
   key: string | null;
   name: string;
   icon: string;
+  require_next: boolean;
 }
 
 const types = ref<TypeRow[]>([]);
@@ -47,6 +48,7 @@ watchEffect(() => {
     key: t.key,
     name: t.name,
     icon: t.icon,
+    require_next: t.require_next ?? true,
   }));
 });
 
@@ -57,6 +59,7 @@ function addType() {
     key: null,
     name: t("admin.activityTypes.newTypeDefault"),
     icon: "i-lucide-circle",
+    require_next: true,
   });
 }
 
@@ -91,6 +94,7 @@ async function save() {
       key: row.key ?? slugify(row.name),
       name: row.name,
       icon: row.icon || "i-lucide-circle",
+      require_next: row.require_next,
       sort_order: index + 1,
     };
 
@@ -156,6 +160,7 @@ async function save() {
               <UIcon :name="row.icon || 'i-lucide-circle'" class="size-5 shrink-0 text-muted" />
               <UInput v-model="row.name" :placeholder="t('admin.activityTypes.name')" class="min-w-40 flex-1" />
               <UInput v-model="row.icon" placeholder="i-lucide-phone" class="w-40" />
+              <USwitch v-model="row.require_next" :label="t('admin.activityTypes.requireNext')" size="sm" class="w-full ps-9" />
               <UButton icon="i-lucide-trash" color="error" variant="ghost" size="sm" @click="removeType(index)" />
             </div>
 
