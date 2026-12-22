@@ -40,6 +40,23 @@ const form = reactive({
   price: (old?.total ?? null) as number | null,
   basis: (old?.savings?.basis ?? "bill") as "bill" | "kwh",
   annual: (old?.savings?.annual ?? null) as number | null,
+  // an official tender: technical and financial offers kept apart
+  tenderMode: (old?.tender?.mode ?? "off") as "off" | "one" | "two",
+  tnValidity: old?.tender?.validity ?? "",
+  tnPlace: old?.tender?.place ?? "",
+  tnSupply: old?.tender?.supplyTime ?? "",
+  tnPct: (old?.tender?.payFirstPct ?? null) as number | null,
+  tnFirst: old?.tender?.payFirstLabel ?? "",
+  tnSecond: old?.tender?.paySecondLabel ?? "",
+  tnExcl: old?.tender?.excludes?.join("\n") ?? "",
+  // the optional savings, payback and investment pages
+  analysisOn: !!old?.analysis,
+  anKwh: (old?.analysis?.monthlyKwh ?? null) as number | null,
+  anTariff: (old?.analysis?.tariff ?? null) as number | null,
+  anEsc: (old?.analysis?.escalationPct ?? null) as number | null,
+  anDeg: (old?.analysis?.degradationPct ?? null) as number | null,
+  anYears: (old?.analysis?.years ?? null) as number | null,
+  anStart: (old?.analysis?.startYear ?? null) as number | null,
 });
 watch(
   [dealId, deals],
@@ -245,6 +262,41 @@ const savings = computed<SolarSavings | undefined>(() => {
   return { ...rules, basis: form.basis, annual, price, monthlyKwh: Math.round((form.basis === "kwh" ? annual : annual / price) / 12) };
 });
 
+// the savings and payback pages: what was typed over the company's usual figures
+const actualKwp = computed(() => (computed_.value?.panels ? solarActualKwp(computed_.value.panels, computed_.value.panelWp) : kwp.value || 0));
+const analysisDefaults = computed(() => solarAnalysisDefaults(actualKwp.value, new Date().getFullYear()));
+const analysis = computed<SolarAnalysisInput | undefined>(() => {
+  if (!form.analysisOn) return undefined;
+  const d = analysisDefaults.value;
+  const n = (v: number | null, dflt: number) => (v === null || v === ("" as unknown) || Number.isNaN(Number(v)) ? dflt : Number(v));
+  return {
+    monthlyKwh: n(form.anKwh, d.monthlyKwh),
+    tariff: n(form.anTariff, d.tariff),
+    escalationPct: n(form.anEsc, d.escalationPct),
+    degradationPct: n(form.anDeg, d.degradationPct),
+    years: Math.min(20, Math.max(3, Math.round(n(form.anYears, d.years)))),
+    startYear: Math.round(n(form.anStart, d.startYear)),
+  };
+});
+
+const tender = computed<SolarTender | undefined>(() => {
+  if (form.tenderMode === "off") return undefined;
+  const pct = Number(form.tnPct);
+  return {
+    mode: form.tenderMode,
+    validity: form.tnValidity.trim() || undefined,
+    place: form.tnPlace.trim() || undefined,
+    supplyTime: form.tnSupply.trim() || undefined,
+    payFirstPct: form.tnPct !== null && String(form.tnPct) !== "" && pct >= 0 && pct <= 100 ? pct : undefined,
+    payFirstLabel: form.tnFirst.trim() || undefined,
+    paySecondLabel: form.tnSecond.trim() || undefined,
+    excludes: form.tnExcl.split("\n").map((l) => l.trim()).filter(Boolean),
+  };
+});
+// which of the tender's files the preview shows
+const previewPart = ref<"technical" | "financial">("technical");
+const shownPart = computed(() => (form.tenderMode === "two" ? previewPart.value : "both"));
+
 const data = computed<SolarOfferData | null>(() => {
   const s = settings.value;
   const c = computed_.value;
@@ -270,6 +322,8 @@ const data = computed<SolarOfferData | null>(() => {
     warranty: s.warranty,
     boq: c.boq,
     savings: savings.value,
+    analysis: analysis.value,
+    tender: tender.value,
     agent: agent.value?.name ? agent.value : undefined,
     designBasis: solarDesignBasis(s.lines ?? [], c.boq, kwp.value, actual),
     scope: terms.value.scope.filter((x) => x.work.trim()),
@@ -280,6 +334,7 @@ const data = computed<SolarOfferData | null>(() => {
 });
 const savingsResult = computed(() => (data.value?.savings ? solarSavingsYears(data.value.savings, solarActualKwp(data.value.panels, data.value.panelWp), data.value.total) : null));
 const overProduces = computed(() => !!savingsResult.value && savingsResult.value.years[0]!.kwh > (data.value!.savings!.monthlyKwh * 12) * 1.05);
+const analysisResult = computed(() => (analysis.value && price.value > 0 ? solarAnalysis(analysis.value, price.value) : null));
 const tooManyPanels = computed(() => !!data.value && data.value.panels > data.value.inverter.strings * 8);
 const missing = computed(() => {
   if (!dealId.value) return t("offers.pickDeal");
@@ -295,10 +350,12 @@ const missing = computed(() => {
 });
 
 const saving = ref(false);
-const { make } = useSolarFile();
+const { make, makeTender } = useSolarFile();
 // a full-size copy of the pages, off screen, only while the PDF is drawn
 const printing = ref<{ data: SolarOfferData; refNo: string } | null>(null);
 const printRoot = ref<HTMLElement | null>(null);
+const printTech = ref<HTMLElement | null>(null);
+const printFin = ref<HTMLElement | null>(null);
 async function save() {
   if (missing.value || !data.value || saving.value) return;
   saving.value = true;
@@ -328,10 +385,19 @@ async function save() {
     // the database's own copy of the quantities and specifications
     printing.value = { data: row.data as SolarOfferData, refNo: solarRef(row.seq, row.revision) };
     await nextTick();
-    const done = await make(printRoot.value!, { id: row.id, dealId: dealId.value!, refNo: printing.value.refNo, client: printing.value.data.clientName, hasFile: false });
-    saveBlob(done.blob, done.name);
-    if (done.filed && !done.problem) toast.add({ title: t("offers.savedFiled", { ref: printing.value.refNo }), color: "success" });
-    else toast.add({ title: t("offers.fileFailed"), description: done.problem ?? undefined, color: "warning" });
+    if (printing.value.data.tender?.mode === "two") {
+      // a tender in two files: the technical and the financial offer are filed on the deal side by side
+      const both = await makeTender({ technical: printTech.value!, financial: printFin.value! }, { id: row.id, dealId: dealId.value!, refNo: printing.value.refNo, client: printing.value.data.clientName, lang: printing.value.data.lang ?? "en", hasFile: false, hasFinancial: false });
+      saveBlob(both.technical.blob, both.technical.name);
+      setTimeout(() => saveBlob(both.financial.blob, both.financial.name), 700);
+      if (!both.problem) toast.add({ title: t("offers.savedFiled", { ref: printing.value.refNo }), color: "success" });
+      else toast.add({ title: t("offers.fileFailed"), description: both.problem, color: "warning" });
+    } else {
+      const done = await make(printRoot.value!, { id: row.id, dealId: dealId.value!, refNo: printing.value.refNo, client: printing.value.data.clientName, hasFile: false });
+      saveBlob(done.blob, done.name);
+      if (done.filed && !done.problem) toast.add({ title: t("offers.savedFiled", { ref: printing.value.refNo }), color: "success" });
+      else toast.add({ title: t("offers.fileFailed"), description: done.problem ?? undefined, color: "warning" });
+    }
   } catch (e) {
     toast.add({ title: t("offers.fileFailed"), description: (e as Error).message, color: "warning" });
   }
@@ -427,6 +493,52 @@ async function save() {
             </template>
           </section>
 
+          <section class="kords-card space-y-3 p-4">
+            <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.tender.title") }}</h3>
+            <p class="text-xs text-muted">{{ t("offers.tender.hint") }}</p>
+            <USelect v-model="form.tenderMode" :items="[{ label: t('offers.tender.off'), value: 'off' }, { label: t('offers.tender.one'), value: 'one' }, { label: t('offers.tender.two'), value: 'two' }]" value-key="value" class="w-full" />
+            <template v-if="form.tenderMode !== 'off'">
+              <div class="grid grid-cols-2 gap-3">
+                <UFormField :label="t('offers.tender.validity')"><UInput v-model="form.tnValidity" :placeholder="t('offers.tender.validityDefault')" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.tender.place')"><UInput v-model="form.tnPlace" :placeholder="t('offers.tender.placeDefault')" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.tender.supply')"><UInput v-model="form.tnSupply" :placeholder="t('offers.tender.supplyDefault')" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.tender.pct')"><UInput v-model.number="form.tnPct" type="number" min="0" max="100" placeholder="70" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.tender.first')"><UInput v-model="form.tnFirst" :placeholder="t('offers.tender.firstDefault')" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.tender.second')"><UInput v-model="form.tnSecond" :placeholder="t('offers.tender.secondDefault')" class="w-full" /></UFormField>
+              </div>
+              <UFormField :label="t('offers.tender.excludes')" :help="t('offers.tender.excludesHelp')">
+                <UTextarea v-model="form.tnExcl" :rows="2" :placeholder="t('offers.tender.excludesDefault')" class="w-full" />
+              </UFormField>
+              <p v-if="data && !data.boq.every((r) => (r.sell ?? 0) > 0)" class="text-xs text-warning">{{ t("offers.tender.noLinePrices") }}</p>
+            </template>
+          </section>
+
+          <section class="kords-card space-y-3 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.analysis.title") }}</h3>
+                <p class="text-xs text-muted">{{ t("offers.analysis.hint") }}</p>
+              </div>
+              <USwitch v-model="form.analysisOn" :aria-label="t('offers.analysis.title')" />
+            </div>
+            <template v-if="form.analysisOn">
+              <div class="grid grid-cols-2 gap-3">
+                <UFormField :label="t('offers.analysis.kwh')" :help="t('offers.analysis.kwhHelp', { n: analysisDefaults.monthlyKwh })">
+                  <UInput v-model.number="form.anKwh" type="number" min="0" :placeholder="String(analysisDefaults.monthlyKwh)" class="w-full" />
+                </UFormField>
+                <UFormField :label="t('offers.analysis.tariff')"><UInput v-model.number="form.anTariff" type="number" min="0" step="0.01" :placeholder="String(analysisDefaults.tariff)" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.analysis.escalation')"><UInput v-model.number="form.anEsc" type="number" min="0" step="0.5" :placeholder="String(analysisDefaults.escalationPct)" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.analysis.years')"><UInput v-model.number="form.anYears" type="number" min="3" max="20" :placeholder="String(analysisDefaults.years)" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.analysis.startYear')"><UInput v-model.number="form.anStart" type="number" :placeholder="String(analysisDefaults.startYear)" class="w-full" /></UFormField>
+                <UFormField :label="t('offers.analysis.degradation')"><UInput v-model.number="form.anDeg" type="number" min="0" step="0.1" :placeholder="String(analysisDefaults.degradationPct)" class="w-full" /></UFormField>
+              </div>
+              <p v-if="analysisResult" class="text-sm font-semibold text-highlighted">
+                {{ analysisResult.payback === null ? t("offers.analysis.noPayback", { n: 40 }) : t("offers.analysis.payback", { y: analysisResult.paybackYears, m: analysisResult.paybackMonths }) }}
+                · {{ t("offers.analysis.net", { n: money(analysisResult.netGain), y: analysisResult.rows.length }) }}
+              </p>
+            </template>
+          </section>
+
           <section v-if="computed_?.lines.length" class="kords-card space-y-3 p-4">
             <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.components") }}</h3>
             <div v-for="l in computed_.lines" :key="l.key" class="space-y-1" dir="ltr">
@@ -468,14 +580,21 @@ async function save() {
         </div>
 
         <div class="max-h-[80vh] overflow-auto rounded-[14px] bg-muted p-3">
+          <div v-if="form.tenderMode === 'two'" class="mb-2 flex justify-center">
+            <USelect v-model="previewPart" :items="[{ label: t('offers.tender.technical'), value: 'technical' }, { label: t('offers.tender.financial'), value: 'financial' }]" value-key="value" class="w-48" />
+          </div>
           <div v-if="data" style="zoom: 0.62" class="mx-auto w-fit">
-            <SolarOfferDocument :data="data" :ref-no="from ? solarRef(from.seq, from.revision + 1) : 'PV-—'" />
+            <SolarOfferDocument :data="data" :ref-no="from ? solarRef(from.seq, from.revision + 1) : 'PV-—'" :part="shownPart" />
           </div>
           <p v-else class="py-16 text-center text-sm text-muted">{{ t("offers.previewHint") }}</p>
         </div>
       </div>
       <div v-if="printing" ref="printRoot" aria-hidden="true" style="position: fixed; top: 0; left: -10000px">
-        <SolarOfferDocument :data="printing.data" :ref-no="printing.refNo" />
+        <template v-if="printing.data.tender?.mode === 'two'">
+          <div ref="printTech"><SolarOfferDocument :data="printing.data" :ref-no="printing.refNo" part="technical" /></div>
+          <div ref="printFin"><SolarOfferDocument :data="printing.data" :ref-no="printing.refNo" part="financial" /></div>
+        </template>
+        <SolarOfferDocument v-else :data="printing.data" :ref-no="printing.refNo" />
       </div>
     </template>
   </UDashboardPanel>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The printed On-Grid Solar PV offer: nine A4 pages (the company, its clients and countries come from the company profile), ten with the savings page. English or Arabic (right to left); names of components and brands stay as they are.
-const props = defineProps<{ data: SolarOfferData; refNo: string; lang?: SolarLang }>();
+const props = defineProps<{ data: SolarOfferData; refNo: string; lang?: SolarLang; part?: "both" | "technical" | "financial" }>();
 
 const d = computed(() => props.data);
 const lang = computed<SolarLang>(() => props.lang ?? d.value.lang ?? "en");
@@ -21,7 +21,11 @@ const phone = "+2 0100 203 8000";
 
 // savings and payback, when the client's bill or consumption was given
 const saved = computed(() => (d.value.savings ? solarSavingsYears(d.value.savings, kwp.value, d.value.total) : null));
-const pages = computed(() => (saved.value ? 10 : 9));
+// the optional savings, payback and investment pages (two)
+const an = computed(() => (d.value.analysis ? solarAnalysis(d.value.analysis, d.value.total) : null));
+const anNo = computed(() => String(7 + (saved.value ? 1 : 0)).padStart(2, "0"));
+const pages = computed(() => 9 + (saved.value ? 1 : 0) + (an.value ? 2 : 0));
+const anPage = computed(() => 8 + (saved.value ? 1 : 0));
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const barTop = computed(() => Math.max(saved.value?.total ?? 0, d.value.total));
 const milestones = computed(() => saved.value?.years.filter((y) => [1, 2, 3, 5, 10, 15, 20, 25].includes(y.year)) ?? []);
@@ -52,68 +56,13 @@ const warranty = computed(() => {
     { n: w.inverterYears, u: x.value.years, t: x.value.warInverter },
   ];
 });
-// the sun sits on the side away from the headline
-const sunX = computed(() => (lang.value === "ar" ? 154 : 640));
-
-// the cover's picture: rows of panels receding towards the horizon
-const panels = [
-  { y: 250, h: 34, o: 0.55 },
-  { y: 292, h: 48, o: 0.7 },
-  { y: 350, h: 68, o: 0.85 },
-  { y: 430, h: 96, o: 1 },
-].flatMap(({ y, h, o }) => {
-  const w = h * 1.25;
-  const k = h * 0.45;
-  const out: { o: number; face: string; grid: string }[] = [];
-  for (let x = -60; x < 860; x += w + h * 0.18) {
-    out.push({ o, face: `M${x + k} ${y}h${w}l${-k} ${h}h${-w}z`, grid: `M${x + k / 2} ${y + h / 2}h${w}M${x + k + w / 3} ${y}l${-k} ${h}M${x + k + (2 * w) / 3} ${y}l${-k} ${h}` });
-  }
-  return out;
-});
 </script>
 
 <template>
-  <div class="sq" :dir="lang === 'ar' ? 'rtl' : 'ltr'" :lang="lang">
+  <SolarTenderDocument v-if="d.tender" :data="d" :ref-no="refNo" :lang="lang" :part="part" />
+  <div v-else class="sq" :dir="lang === 'ar' ? 'rtl' : 'ltr'" :lang="lang">
     <!-- 1: cover -->
-    <section class="sq-page cover">
-      <div class="brand">
-        <img src="/acropol-logo.png" alt="Acropol" />
-        <div class="ref"><b>{{ x.preliminary }}</b><span><bdi dir="ltr">{{ refNo }} · {{ date }}</bdi></span></div>
-      </div>
-      <div class="hero">
-        <svg viewBox="0 0 794 672" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="sq-cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1668A8" /><stop offset="1" stop-color="#0A3563" /></linearGradient>
-          </defs>
-          <g fill="none" stroke="#FFC24D">
-            <circle :cx="sunX" cy="130" r="64" opacity=".55" /><circle :cx="sunX" cy="130" r="88" opacity=".3" /><circle :cx="sunX" cy="130" r="116" opacity=".14" />
-          </g>
-          <circle :cx="sunX" cy="130" r="44" fill="#FFC24D" />
-          <g transform="translate(0 132)">
-            <g v-for="(p, i) in panels" :key="i" :opacity="p.o">
-              <path :d="p.face" fill="url(#sq-cell)" stroke="#7FD0F5" stroke-width="1" />
-              <path :d="p.grid" fill="none" stroke="#7FD0F5" stroke-width=".5" opacity=".6" />
-            </g>
-          </g>
-        </svg>
-        <div class="head">
-          <p>{{ x.system }}</p>
-          <h1><bdi dir="ltr">{{ kwp }}<small>kWp</small></bdi></h1>
-          <p class="sub">{{ x.coverSub(mounting) }}</p>
-        </div>
-      </div>
-      <div class="for">
-        <div><span>{{ x.preparedFor }}</span><b dir="auto">{{ d.clientName }}</b></div>
-        <div><span>{{ x.project }}</span><b><bdi dir="ltr">{{ d.targetKwp }} kWp</bdi> {{ x.projectName }}</b></div>
-        <div><span>{{ x.validUntil }}</span><b><bdi dir="ltr">{{ until }}</bdi></b></div>
-      </div>
-      <div v-if="d.agent" class="agent onCover">
-        <div><span>{{ x.agent }}</span><b dir="auto">{{ d.agent.name }}</b></div>
-        <div v-if="d.agent.phone"><span>{{ x.phone }}</span><b><bdi dir="ltr">{{ d.agent.phone }}</bdi></b></div>
-        <div v-if="d.agent.email"><span>{{ x.email }}</span><b><bdi dir="ltr">{{ d.agent.email }}</bdi></b></div>
-      </div>
-      <div class="contact">{{ x.address }} · <bdi dir="ltr">{{ phone }}</bdi> · <bdi dir="ltr">www.acropol.com.eg</bdi></div>
-    </section>
+    <SolarCoverPage :data="d" :ref-no="refNo" :lang="lang" :label="x.preliminary" :head="x.system" />
 
     <!-- 2: the company -->
     <section class="sq-page">
@@ -253,10 +202,13 @@ const panels = [
       <footer><span dir="ltr">{{ phone }}</span><span dir="ltr">info@acropol.com.eg</span><span dir="ltr">www.acropol.com.eg</span><span class="pg" dir="ltr">8 / {{ pages }}</span></footer>
     </section>
 
+    <!-- optional: yearly savings, payback and investment (two pages) -->
+    <SolarAnalysisPages v-if="an" :data="d" :ref-no="refNo" :lang="lang" :no="anNo" :page="anPage" :total="pages" />
+
     <!-- last: conditions and acceptance -->
     <section class="sq-page">
       <header class="top"><img src="/acropol-logo.png" alt="" /><div class="ref"><b>{{ x.offer }} <bdi dir="ltr">{{ refNo }}</bdi></b><span><bdi dir="ltr">{{ date }}</bdi></span></div></header>
-      <div class="title"><i>{{ saved ? "08" : "07" }}</i><h2>{{ x.conditions }}</h2></div>
+      <div class="title"><i>{{ String(7 + (saved ? 1 : 0) + (an ? 1 : 0)).padStart(2, "0") }}</i><h2>{{ x.conditions }}</h2></div>
       <div class="content">
         <p class="lead">{{ x.preliminaryNote }}</p>
         <div class="cols">

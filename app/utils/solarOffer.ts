@@ -47,6 +47,18 @@ export interface SolarBoqRow {
   unit: string;
   origin: string;
   warranty: string;
+  sell?: number; // the selling price of the line before VAT (kept so the financial offer of a tender can price every line)
+}
+// an official tender: the technical and the financial offer, in one file or in two
+export interface SolarTender {
+  mode: "one" | "two";
+  validity?: string;
+  place?: string;
+  supplyTime?: string;
+  payFirstPct?: number;
+  payFirstLabel?: string;
+  paySecondLabel?: string;
+  excludes?: string[];
 }
 // a saved offer keeps all of this, so it prints the same after the settings change
 export interface SolarOfferData {
@@ -72,6 +84,8 @@ export interface SolarOfferData {
   designBasis: string[];
   agent?: { name: string; phone: string; email: string }; // the salesperson of the deal, as printed
   savings?: SolarSavings; // only when the client's bill or consumption was entered
+  tender?: SolarTender; // an official tender: technical and financial offers kept apart
+  analysis?: SolarAnalysisInput; // the two optional pages: yearly savings, payback and net position
   scope: SolarScopeLine[];
   prerequisites: string[];
   excludes: string[];
@@ -177,6 +191,73 @@ export function solarSavingsYears(s: SolarSavings, kwp: number, systemPrice: num
   return { years, payback, total: cumulative };
 }
 
+// ---- the optional "savings and payback" pages, as the company's savings sheet does it:
+// the energy the station saves each month, at the tariff, with the tariff rising every year; the station price is paid back from the savings
+export interface SolarAnalysisInput {
+  monthlyKwh: number; // kWh saved each month (the company sheet uses 140 per kWp, or a PVsyst figure)
+  tariff: number; // EGP per kWh in the first year
+  escalationPct: number; // yearly rise of the tariff
+  degradationPct: number; // yearly drop of the panels' output; 0 when not used
+  years: number; // years shown
+  startYear: number;
+}
+export const SOLAR_ANALYSIS_KWH_PER_KWP = 140; // a month
+export const solarAnalysisDefaults = (kwp: number, year: number): SolarAnalysisInput => ({
+  monthlyKwh: Math.round(kwp * SOLAR_ANALYSIS_KWH_PER_KWP * 10) / 10,
+  tariff: 2.74,
+  escalationPct: 10,
+  degradationPct: 0,
+  years: 12,
+  startYear: year,
+});
+export interface SolarAnalysisYear { n: number; fy: string; tariff: number; kwh: number; saving: number; cumulative: number; net: number }
+export function solarAnalysis(a: SolarAnalysisInput, price: number) {
+  const N = Math.max(1, Math.min(40, Math.round(a.years) || 12));
+  const rows: SolarAnalysisYear[] = [];
+  let cumulative = 0;
+  for (let n = 1; n <= 40; n++) {
+    const tariff = a.tariff * Math.pow(1 + a.escalationPct / 100, n - 1);
+    const kwh = a.monthlyKwh * 12 * Math.pow(1 - a.degradationPct / 100, n - 1);
+    const saving = kwh * tariff;
+    cumulative += saving;
+    rows.push({ n, fy: `${a.startYear + n - 1}/${a.startYear + n}`, tariff, kwh, saving, cumulative, net: cumulative - price });
+  }
+  let payback: number | null = null;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i]!.net >= 0) {
+      payback = i + (price - (i ? rows[i - 1]!.cumulative : 0)) / rows[i]!.saving;
+      break;
+    }
+  }
+  let months = payback === null ? 0 : Math.round(payback * 12);
+  const shown = rows.slice(0, N);
+  const totalSaving = shown[N - 1]!.cumulative;
+  // internal rate of return of the price against the yearly savings
+  let irr: number | null = null;
+  if (price > 0 && totalSaving > price) {
+    let lo = -0.9;
+    let hi = 10;
+    const npv = (r: number) => -price + shown.reduce((acc, x) => acc + x.saving / Math.pow(1 + r, x.n), 0);
+    for (let k = 0; k < 80; k++) {
+      const mid = (lo + hi) / 2;
+      if (npv(mid) > 0) lo = mid;
+      else hi = mid;
+    }
+    irr = (lo + hi) / 2;
+  }
+  return {
+    rows: shown,
+    monthlySaving: a.monthlyKwh * a.tariff,
+    firstYear: rows[0]!.saving,
+    payback,
+    paybackYears: Math.floor(months / 12),
+    paybackMonths: months % 12,
+    totalSaving,
+    netGain: totalSaving - price,
+    irr,
+  };
+}
+
 // a starting point for new offers: what was chosen, not what it cost that day
 export interface SolarOfferTemplate {
   targetKwp: number;
@@ -193,4 +274,21 @@ export interface SolarOfferTemplate {
   scope?: SolarScopeLine[];
   excludes?: string[];
   prerequisites?: string[];
+}
+
+// The financial offer of a tender: the price of each printed line, the totals and the payment split.
+// Each line's own selling price is spread over the whole price (hidden lines such as installation, rounding, a typed price).
+export function solarTenderPrices(d: SolarOfferData) {
+  const vatPct = d.vatPct ?? 14;
+  const excl = round2(d.vatIncluded ? d.total / (1 + vatPct / 100) : d.total);
+  const sells = d.boq.map((r) => r.sell ?? 0);
+  const weight = sells.reduce((a, b) => a + b, 0);
+  let lines: number[] | null = null;
+  if (weight > 0 && sells.every((s) => s > 0)) {
+    lines = sells.map((s) => round2((s / weight) * excl));
+    lines[lines.length - 1] = round2(excl - lines.slice(0, -1).reduce((a, b) => a + b, 0));
+  }
+  const vat = Math.round((excl * vatPct) / 100);
+  const first = Math.round(((d.tender?.payFirstPct ?? 70) * excl) / 100);
+  return { vatPct, excl, vat, incl: Math.round(excl) + vat, lines, first, second: Math.round(excl) - first };
 }

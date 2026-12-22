@@ -12,8 +12,8 @@ const id = route.params.id as string;
 const { canMake } = useOfferTypes();
 
 const { data: offer, status, refresh } = await useAsyncData(`solar-offer-${id}`, async () => {
-  const { data } = await supabase.from("solar_quotations").select("id, seq, revision, category, deal_id, data, attachment_id, created_by, file:deal_attachments(storage_path, file_name)").eq("id", id).maybeSingle();
-  return data as { id: string; seq: number; revision: number; category: string; deal_id: string; data: SolarOfferData | HeaterOfferData; attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null } | null;
+  const { data } = await supabase.from("solar_quotations").select("id, seq, revision, category, deal_id, data, attachment_id, financial_attachment_id, created_by, file:deal_attachments!attachment_id(storage_path, file_name), financialFile:deal_attachments!financial_attachment_id(storage_path, file_name)").eq("id", id).maybeSingle();
+  return data as { id: string; seq: number; revision: number; category: string; deal_id: string; data: SolarOfferData | HeaterOfferData; attachment_id: string | null; financial_attachment_id: string | null; created_by: string; file: { storage_path: string; file_name: string } | null; financialFile: { storage_path: string; file_name: string } | null } | null;
 });
 // the cost of the day it was saved: the rules give it only to those who may see costs
 const { data: cost } = await useAsyncData(`solar-offer-cost-${id}`, async () => {
@@ -41,15 +41,50 @@ function doPrint() {
 }
 
 const me = useSupabaseUser();
-const { make } = useSolarFile();
+const { make, makeTender } = useSolarFile();
 const busy = ref(false);
 const pdfRoot = ref<HTMLElement | null>(null);
+const pdfTech = ref<HTMLElement | null>(null);
+const pdfFin = ref<HTMLElement | null>(null);
+// a tender in two files: which one is on screen (and printed)
+const twoFiles = computed(() => station.value?.tender?.mode === "two");
+const tPart = ref<"technical" | "financial">("technical");
+const shownPart = computed(() => (twoFiles.value ? tPart.value : "both"));
+const partItems = computed(() => [{ label: t("offers.tender.technical"), value: "technical" }, { label: t("offers.tender.financial"), value: "financial" }]);
+async function saveFiled(f: { storage_path: string; file_name: string }) {
+  const { data } = await supabase.storage.from("deal-attachments").download(f.storage_path);
+  if (data) saveBlob(data, f.file_name);
+  return !!data;
+}
 const drawing = ref(false);
 async function download() {
   const o = offer.value;
   if (!o || busy.value) return;
   busy.value = true;
   try {
+    // a tender in two files: both of them, filed or drawn now
+    if (twoFiles.value) {
+      if (o.file && o.financialFile && lang.value === own.value) {
+        if (await saveFiled(o.file)) {
+          await new Promise((r) => setTimeout(r, 700));
+          await saveFiled(o.financialFile);
+          busy.value = false;
+          return;
+        }
+      }
+      drawing.value = true;
+      await nextTick();
+      const mine = o.created_by === me.value?.sub;
+      const both = await makeTender({ technical: pdfTech.value!, financial: pdfFin.value! }, { id: o.id, dealId: o.deal_id, refNo: refNo.value, client: o.data.clientName, lang: lang.value, hasFile: !!o.attachment_id || !mine || lang.value !== own.value, hasFinancial: !!o.financial_attachment_id || !mine || lang.value !== own.value });
+      saveBlob(both.technical.blob, both.technical.name);
+      await new Promise((r) => setTimeout(r, 700));
+      saveBlob(both.financial.blob, both.financial.name);
+      if (both.problem) toast.add({ title: t("offers.fileFailed"), description: both.problem, color: "warning" });
+      else if (mine && (!o.attachment_id || !o.financial_attachment_id) && lang.value === own.value) await refresh();
+      drawing.value = false;
+      busy.value = false;
+      return;
+    }
     // the filed copy, when there is one this person may open
     if (o.file && lang.value === own.value) {
       const { data } = await supabase.storage.from("deal-attachments").createSignedUrl(o.file.storage_path, 60, { download: o.file.file_name });
@@ -79,6 +114,7 @@ async function download() {
   <div class="offer-wrap">
     <div class="offer-toolbar">
       <USelect :model-value="lang" :items="langItems" value-key="value" class="w-32" :aria-label="t('offers.language')" @update:model-value="(v: string) => setLang(v)" />
+      <USelect v-if="twoFiles" v-model="tPart" :items="partItems" value-key="value" class="w-44" :aria-label="t('offers.tender.title')" />
       <UButton icon="i-lucide-download" :label="t('offers.download')" :loading="busy" :disabled="!offer" @click="download" />
       <UButton icon="i-lucide-printer" color="neutral" variant="outline" :label="t('offers.print')" :disabled="!offer" @click="doPrint" />
       <UButton v-if="offer && canMake(offer.category)" :to="heater ? `/crm/offers/heater?from=${offer.id}` : `/crm/offers/new?from=${offer.id}`" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('offers.revise')" />
@@ -92,10 +128,14 @@ async function download() {
     <template v-else>
       <div class="offer-sheet">
         <HeaterOfferDocument v-if="heater" :data="heater" :ref-no="refNo" :lang="lang" />
-        <SolarOfferDocument v-else-if="station" :data="station" :ref-no="refNo" :lang="lang" />
+        <SolarOfferDocument v-else-if="station" :data="station" :ref-no="refNo" :lang="lang" :part="shownPart" />
       </div>
       <div v-if="drawing" ref="pdfRoot" class="offer-hidden" aria-hidden="true">
         <HeaterOfferDocument v-if="heater" :data="heater" :ref-no="refNo" :lang="lang" />
+        <template v-else-if="station && twoFiles">
+          <div ref="pdfTech"><SolarOfferDocument :data="station" :ref-no="refNo" :lang="lang" part="technical" /></div>
+          <div ref="pdfFin"><SolarOfferDocument :data="station" :ref-no="refNo" :lang="lang" part="financial" /></div>
+        </template>
         <SolarOfferDocument v-else-if="station" :data="station" :ref-no="refNo" :lang="lang" />
       </div>
     </template>

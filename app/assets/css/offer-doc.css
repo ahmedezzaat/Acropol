@@ -87,6 +87,20 @@
   & .axis { display: flex; gap: 1mm; margin-bottom: 4mm; }
   & .axis span { flex: 1; text-align: center; font-size: 6.5pt; color: #8796aa; }
   & .years td { padding: 1.3mm 2.5mm; font-size: 9pt; }
+  & table.an { margin-bottom: 4mm; }
+  & table.an.kv th { background: #0b2e57; color: #fff; text-align: center; font-size: 10pt; text-transform: none; border: 0; padding: 2.2mm; }
+  & table.an.kv td { padding: 1.9mm 3mm; font-size: 9.5pt; border-bottom: 0.25mm solid #d8e0ea; }
+  & table.an.kv td:first-child { background: #eef3fa; font-weight: 700; color: #0b2e57; width: 62%; }
+  & table.an.kv td:last-child { font-weight: 700; color: #1f4d8f; text-align: center; }
+  & table.an { table-layout: fixed; }
+  & table.an th { white-space: normal !important; }
+  & table.an.yr th:first-child, & table.an.yr td:first-child { width: 17%; }
+  & table.an.yr th { background: #0b2e57; color: #fff; text-align: center; font-size: 7.5pt; text-transform: none; border: 0; padding: 2mm 1.5mm; }
+  & table.an.yr td { text-align: center; padding: 1.5mm 1.5mm; font-size: 8.5pt; border-bottom: 0.25mm solid #d8e0ea; }
+  & table.an.yr tbody tr:nth-child(even) td { background: #f4f7fb; }
+  & table.an td.pos { font-weight: 700; color: #1b7a4b; background: #e8f5ee !important; }
+  & table.an td.neg { font-weight: 700; color: #c0392b; background: #fdeaea !important; }
+  & svg.anchart { display: block; width: 100%; height: auto; margin-top: 2mm; }
   & .lands { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; }
   & .lands div { display: flex; align-items: center; gap: 2mm; border: 0.3mm solid #d8e0ea; border-radius: 2mm; padding: 2mm; font-size: 8.5pt; font-weight: 700; color: #0b2e57; line-height: 1.25; }
   & .lands img, & .lands i { width: 7.5mm; height: 4.5mm; flex: none; }
@@ -137,4 +151,20 @@
   & .for span { display: block; font-size: 8pt; text-transform: uppercase; color: #8796aa; }
   & .for b { display: block; font-size: 11.5pt; color: #0b2e57; text-align: start; }
   & .contact { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; font-size: 8.5pt; color: #6b7a8f; text-align: center; }
+}
+
+/* The official tender: technical and financial offers */
+.sq.tender {
+  & .tn-head { color: #1f4d8f; font-weight: 700; font-size: 13pt; margin-bottom: 4mm; }
+  & .tn-client { margin-bottom: 5mm; }
+  & .tn-client td { padding: 2mm 3mm; border-bottom: 0.25mm solid #d8e0ea; }
+  & .tn-p { margin-bottom: 2.5mm; line-height: 1.7; }
+  & .tn-sign { margin-top: 5mm; font-weight: 700; color: #0b2e57; }
+  & .tn-sub { font-weight: 700; color: #c0392b; margin-bottom: 1.5mm; }
+  & .tn-list { margin: 0 0 3mm; padding-inline-start: 6mm; }
+  & .tn-list li { margin-bottom: 1mm; }
+  & .tn-kv td { padding: 2mm 3mm; border-bottom: 0.25mm solid #d8e0ea; }
+  & .tn-totals td { padding: 3mm; border-bottom: 0.25mm solid #d8e0ea; vertical-align: top; }
+  & .tn-totals td:last-child span { font-weight: 400; color: #4a5a70; font-size: 9pt; }
+  & .tn-totals { margin: 4mm 0; }
 }
