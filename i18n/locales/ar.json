@@ -1734,7 +1734,8 @@
       "noNotes": "لا توجد ملاحظات بعد",
       "notePlaceholder": "اكتب ملاحظة...",
       "addNote": "إضافة ملاحظة",
-      "noteFailed": "تعذّر حفظ الملاحظة"
+      "noteFailed": "تعذّر حفظ الملاحظة",
+      "notesFromOffice": "ملاحظات المكتب الفني"
     },
     "telesales": {
       "title": "التيلي سيلز",
@@ -1959,7 +1960,8 @@
       "done": "تم تنفيذ {kind} للصفقة {name}.",
       "cancelled": "تم إلغاء طلب {kind} للصفقة {name}."
     },
-    "dealHygiene": "متابعة الصفقات: {stale} محتاجة تحديث، و{overdue} ميعادها فات"
+    "dealHygiene": "متابعة الصفقات: {stale} محتاجة تحديث، و{overdue} ميعادها فات",
+    "workNoteAdded": "{by} كتب ملاحظة على {name} في {board}: {note}"
   },
   "cs": {
     "workOrders": {

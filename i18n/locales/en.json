@@ -1734,7 +1734,8 @@
       "noNotes": "No notes yet",
       "notePlaceholder": "Write a note...",
       "addNote": "Add note",
-      "noteFailed": "Could not save the note"
+      "noteFailed": "Could not save the note",
+      "notesFromOffice": "Notes from the technical office"
     },
     "telesales": {
       "title": "Tele-sales",
@@ -1959,7 +1960,8 @@
       "done": "Your {kind} for {name} was marked done.",
       "cancelled": "Your {kind} request for {name} was cancelled."
     },
-    "dealHygiene": "Deal follow-up: {stale} need an update, {overdue} past their date"
+    "dealHygiene": "Deal follow-up: {stale} need an update, {overdue} past their date",
+    "workNoteAdded": "{by} wrote a note on {name} on {board}: {note}"
   },
   "cs": {
     "workOrders": {

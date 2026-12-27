@@ -13,6 +13,7 @@ export interface AppNotification {
     | "visit_pending"
     | "visit_update"
     | "work_stage_changed"
+    | "work_note_added"
     | "work_request_created"
     | "work_assigned"
     | "work_request_withdrawn"
@@ -260,6 +261,13 @@ export function useNotifications() {
           color: "primary" as const,
           text: t("notifications.workRequestCreated", { ...base, board: String(p.board ?? "") }),
           link: workLink(p),
+        };
+      case "work_note_added":
+        return {
+          icon: "i-lucide-message-square-text",
+          color: "warning" as const,
+          text: t("notifications.workNoteAdded", { ...base, by: by ?? "", board: String(p.board ?? ""), note: String(p.note ?? "") }),
+          link: `/crm/deals/${p.deal_id}`,
         };
       case "work_stage_changed":
         return {

@@ -224,6 +224,13 @@ const currentStage = computed(() => allStages.value?.find((s) => s.id === deal.v
 
 // ---- Hand the deal to a sub-workflow (e.g. the technical office): when the deal's
 // stage is set up to, a button sends it to that workflow's board.
+interface WorkNote {
+  id: string;
+  work_item_id: string;
+  body: string;
+  created_by: string | null;
+  created_at: string;
+}
 interface WorkItemInfo {
   id: string;
   work_pipeline_id: string;
@@ -239,7 +246,18 @@ const { data: workInfo, refresh: refreshWorkInfo } = await useAsyncData(`crm-dea
     supabase.from("work_pipeline_stages").select("id, work_pipeline_id, name, sort_order").order("sort_order"),
     supabase.from("work_items").select("id, work_pipeline_id, stage_id, created_by, created_at, request_note, deadline").eq("deal_id", dealId).order("created_at", { ascending: false }),
   ]);
+  // the notes the technical office wrote on the requests of this deal (the seller reads them here)
+  const ids = ((items.data ?? []) as { id: string }[]).map((x) => x.id);
+  const noteRows = ids.length
+    ? (((await (supabase.from("work_item_notes" as never) as unknown as {
+        select: (c: string) => { in: (k: string, v: string[]) => { order: (k: string) => PromiseLike<{ data: WorkNote[] | null }> } };
+      })
+        .select("id, work_item_id, body, created_by, created_at")
+        .in("work_item_id", ids)
+        .order("created_at")).data ?? []) as WorkNote[])
+    : [];
   return {
+    notes: noteRows,
     pipelines: (pipelines.data ?? []) as { id: string; name: string }[],
     stages: (stages.data ?? []) as { id: string; work_pipeline_id: string; name: string; sort_order: number }[],
     items: (items.data ?? []) as WorkItemInfo[],
@@ -255,6 +273,7 @@ const subStages = computed(() => (subPipeline.value ? (workInfo.value?.stages.fi
 const stageIndexOf = (item: WorkItemInfo) => subStages.value.findIndex((s) => s.id === item.stage_id);
 // requests are numbered in the order they were sent
 const requestNumber = (index: number) => subItems.value.length - index;
+const notesOfRequest = (id: string) => (workInfo.value?.notes ?? []).filter((n) => n.work_item_id === id);
 // the stage can change on the board: look again when this tab is shown again
 onMounted(() => {
   const refresh = () => document.visibilityState === "visible" && refreshWorkInfo();
@@ -1582,6 +1601,14 @@ function isPastDue(iso: string | null) {
                   <UButton v-if="canWithdraw(item)" color="error" variant="ghost" size="xs" icon="i-lucide-undo-2" :label="t('crm.work.withdraw')" @click="askWithdraw(item)" />
                 </div>
                 <p v-if="item.request_note" class="whitespace-pre-line text-sm text-toned">{{ item.request_note }}</p>
+                <!-- what the technical office wrote on the request -->
+                <div v-if="notesOfRequest(item.id).length" class="space-y-2 rounded-[10px] border border-warning/30 bg-warning/5 p-2">
+                  <p class="flex items-center gap-1.5 text-xs font-semibold text-warning"><UIcon name="i-lucide-message-square-text" class="size-3.5" />{{ t("crm.work.notesFromOffice") }}</p>
+                  <div v-for="nt in notesOfRequest(item.id)" :key="nt.id">
+                    <p class="whitespace-pre-line text-sm text-toned">{{ nt.body }}</p>
+                    <p class="mt-0.5 text-[11px] text-muted">{{ profileLabel(nt.created_by) }} · {{ formatDMYTime(nt.created_at, locale) }}</p>
+                  </div>
+                </div>
                 <!-- where this request is in the workflow -->
                 <ol class="flex flex-wrap items-center gap-1.5">
                   <li
