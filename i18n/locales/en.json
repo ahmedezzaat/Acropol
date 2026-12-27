@@ -2629,7 +2629,8 @@
       "mine": "My requests",
       "approve": "Waiting for my approval",
       "all": "All requests",
-      "balances": "Everyone's balances"
+      "balances": "Everyone's balances",
+      "taken": "Permissions taken"
     },
     "status": {
       "pending": "Waiting",
@@ -2713,7 +2714,12 @@
       "exit": "Exit",
       "saved": "Saved",
       "saveFailed": "Could not save"
-    }
+    },
+    "hours": "Duration",
+    "approvedBy": "Approved by",
+    "allMonths": "All months",
+    "takenSummary": "{n} permissions · {hours} h",
+    "takenEmpty": "No permissions taken in this month."
   },
   "taxCard": {
     "title": "Tax card",

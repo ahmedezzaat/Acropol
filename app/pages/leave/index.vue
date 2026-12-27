@@ -77,7 +77,7 @@ const myDelays = computed(() => (requests.value?.delays ?? []).filter((d) => d.u
 const delayUsed = computed(() => myDelays.value.filter((d) => ["pending", "approved"].includes(d.status) && d.delay_date.slice(0, 7) === monthKey()).length);
 
 // ---- Lists
-type Tab = "mine" | "approve" | "all" | "balances";
+type Tab = "mine" | "approve" | "all" | "balances" | "taken";
 const tab = ref<Tab>("mine");
 const waiting = computed(() => [
   ...(requests.value?.vacations ?? []).filter((r) => r.approver_id === myId.value && r.status === "pending").map((r) => ({ kind: "vacation" as const, row: r })),
@@ -94,8 +94,35 @@ const everyone = computed(() => merged(requests.value ?? { vacations: [], delays
 const tabs = computed(() => [
   { value: "mine", label: t("leave.tabs.mine") },
   ...(approvers.value.length || waiting.value.length || isAdmin.value || hasPermission("leave", "approve") ? [{ value: "approve", label: `${t("leave.tabs.approve")} (${waiting.value.length})` }] : []),
+  { value: "taken", label: t("leave.tabs.taken") },
   ...(canViewAll.value ? [{ value: "all", label: t("leave.tabs.all") }, { value: "balances", label: t("leave.tabs.balances") }] : []),
 ]);
+
+// ---- The delay permissions taken (approved ones), by month: yours, or everyone's for those who see everything
+const takenMonth = ref(monthKey());
+const takenAll = computed(() =>
+  (requests.value?.delays ?? [])
+    .filter((d) => d.status === "approved" && (canViewAll.value || d.user_id === myId.value))
+    .sort((a, b) => b.delay_date.localeCompare(a.delay_date)),
+);
+const monthLabel = (key: string) => new Intl.DateTimeFormat(locale.value === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { month: "long", year: "numeric" }).format(new Date(`${key}-15T12:00:00`));
+const takenMonthItems = computed(() => {
+  const keys = new Set<string>([monthKey(), ...takenAll.value.map((d) => d.delay_date.slice(0, 7))]);
+  return [{ label: t("leave.allMonths"), value: "all" }, ...[...keys].sort().reverse().map((k) => ({ label: monthLabel(k), value: k }))];
+});
+const taken = computed(() => takenAll.value.filter((d) => takenMonth.value === "all" || d.delay_date.slice(0, 7) === takenMonth.value));
+const takenHours = computed(() => taken.value.reduce((n, d) => n + Number(d.hours), 0));
+// per person, for those who see everyone
+const takenByPerson = computed(() => {
+  const m = new Map<string, { name: string; n: number; hours: number }>();
+  for (const d of taken.value) {
+    const r = m.get(d.user_id) ?? { name: nameOf(d.user_id), n: 0, hours: 0 };
+    r.n++;
+    r.hours += Number(d.hours);
+    m.set(d.user_id, r);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n);
+});
 
 const statusTone = { pending: "warning", approved: "success", rejected: "error", cancelled: "neutral" } as const;
 
@@ -230,6 +257,40 @@ const fmtDay = (d: string) => formatDMY(d);
               </div>
             </li>
           </ul>
+        </template>
+
+        <!-- The delay permissions taken, by month -->
+        <template v-else-if="tab === 'taken'">
+          <div class="flex flex-wrap items-center gap-3">
+            <USelect v-model="takenMonth" :items="takenMonthItems" value-key="value" icon="i-lucide-calendar-days" class="w-56" />
+            <KBadge tone="primary" :label="t('leave.takenSummary', { n: taken.length, hours: takenHours })" />
+          </div>
+          <div v-if="canViewAll && takenByPerson.length > 1" class="flex flex-wrap gap-2">
+            <KBadge v-for="r in takenByPerson" :key="r.name" tone="neutral" :label="`${r.name}: ${r.n} · ${t('leave.hoursCount', { n: r.hours })}`" />
+          </div>
+          <p v-if="!taken.length" class="kords-card p-8 text-center text-sm text-muted">{{ t("leave.takenEmpty") }}</p>
+          <div v-else class="kords-card overflow-x-auto">
+            <table class="w-full min-w-[32rem] text-sm">
+              <thead>
+                <tr class="border-b border-default text-xs text-muted">
+                  <th class="px-4 py-3 text-start font-medium">{{ t("leave.delayDate") }}</th>
+                  <th v-if="canViewAll" class="px-4 py-3 text-start font-medium">{{ t("leave.employee") }}</th>
+                  <th class="px-4 py-3 text-start font-medium">{{ t("leave.hours") }}</th>
+                  <th class="px-4 py-3 text-start font-medium">{{ t("leave.reason") }}</th>
+                  <th class="px-4 py-3 text-start font-medium">{{ t("leave.approvedBy") }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-default">
+                <tr v-for="d in taken" :key="d.id" class="hover:bg-elevated">
+                  <td class="whitespace-nowrap px-4 py-3 font-medium text-highlighted">{{ fmtDay(d.delay_date) }}</td>
+                  <td v-if="canViewAll" class="px-4 py-3">{{ nameOf(d.user_id) }}</td>
+                  <td class="whitespace-nowrap px-4 py-3">{{ t("leave.hoursCount", { n: d.hours }) }}</td>
+                  <td class="px-4 py-3 text-toned">{{ d.reason || "—" }}</td>
+                  <td class="px-4 py-3 text-muted">{{ nameOf(d.decided_by ?? d.approver_id) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </template>
 
         <!-- Everyone's balances (people who see everything) -->
