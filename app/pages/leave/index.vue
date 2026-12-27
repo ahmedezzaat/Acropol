@@ -11,7 +11,7 @@ const supabase = useSupabaseClient();
 const me = useSupabaseUser();
 const toast = useToast();
 const { t, locale } = useI18n();
-const { hasPermission, isAdmin } = usePermissions();
+const { hasPermission, hasAnyModulePermission, isAdmin } = usePermissions();
 const { loadTypes, loadPolicy, loadApprovers, loadMyApprover, errorText } = useLeave();
 
 interface VacationRow {
@@ -77,8 +77,10 @@ const myDelays = computed(() => (requests.value?.delays ?? []).filter((d) => d.u
 const delayUsed = computed(() => myDelays.value.filter((d) => ["pending", "approved"].includes(d.status) && d.delay_date.slice(0, 7) === monthKey()).length);
 
 // ---- Lists
-type Tab = "mine" | "approve" | "all" | "balances" | "taken";
-const tab = ref<Tab>("mine");
+type Tab = "mine" | "approve" | "all" | "balances" | "taken" | "visits";
+const route = useRoute();
+const canSeeVisits = computed(() => isAdmin.value || hasAnyModulePermission("crm_visits"));
+const tab = ref<Tab>(route.query.tab === "visits" ? "visits" : "mine");
 const waiting = computed(() => [
   ...(requests.value?.vacations ?? []).filter((r) => r.approver_id === myId.value && r.status === "pending").map((r) => ({ kind: "vacation" as const, row: r })),
   ...(requests.value?.delays ?? []).filter((r) => r.approver_id === myId.value && r.status === "pending").map((r) => ({ kind: "delay" as const, row: r })),
@@ -95,6 +97,7 @@ const tabs = computed(() => [
   { value: "mine", label: t("leave.tabs.mine") },
   ...(approvers.value.length || waiting.value.length || isAdmin.value || hasPermission("leave", "approve") ? [{ value: "approve", label: `${t("leave.tabs.approve")} (${waiting.value.length})` }] : []),
   { value: "taken", label: t("leave.tabs.taken") },
+  ...(canSeeVisits.value ? [{ value: "visits", label: t("leave.tabs.visits") }] : []),
   ...(canViewAll.value ? [{ value: "all", label: t("leave.tabs.all") }, { value: "balances", label: t("leave.tabs.balances") }] : []),
 ]);
 
@@ -260,6 +263,8 @@ const fmtDay = (d: string) => formatDMY(d);
         </template>
 
         <!-- The delay permissions taken, by month -->
+        <VisitsPanel v-else-if="tab === 'visits'" />
+
         <template v-else-if="tab === 'taken'">
           <div class="flex flex-wrap items-center gap-3">
             <USelect v-model="takenMonth" :items="takenMonthItems" value-key="value" icon="i-lucide-calendar-days" class="w-56" />

@@ -2630,7 +2630,8 @@
       "approve": "Waiting for my approval",
       "all": "All requests",
       "balances": "Everyone's balances",
-      "taken": "Permissions taken"
+      "taken": "Permissions taken",
+      "visits": "Field visits"
     },
     "status": {
       "pending": "Waiting",
