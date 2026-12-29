@@ -487,6 +487,16 @@ const { data: attachments, refresh: refreshAttachments } = await useAsyncData<De
 // row must exist before the stage update that follows.
 // The quote section: Offer sent asks for a file only while it is empty.
 const hasQuote = computed(() => (attachments.value ?? []).some((a) => a.kind === "quote"));
+// the offer files uploaded on this deal (by the seller or the technical office), shown with the offers at the top
+const quoteFiles = computed(() => (attachments.value ?? []).filter((a) => a.kind === "quote"));
+async function openQuoteFile(f: DealAttachment) {
+  const { data, error } = await supabase.storage.from("deal-attachments").createSignedUrl(f.storage_path, 60, { download: /[^\x00-\x7F]/.test(f.file_name) ? f.file_name : undefined });
+  if (error || !data) {
+    toast.add({ title: t("files.openFailed"), description: error?.message, color: "error" });
+    return;
+  }
+  window.open(data.signedUrl, "_blank");
+}
 // any number of files: they are stored one after the other, the first failure is reported (with the file's name)
 async function uploadDealAttachments(files: File[]): Promise<{ error: string | null }> {
   for (const file of files) {
@@ -1518,7 +1528,7 @@ function isPastDue(iso: string | null) {
           </section>
 
           <!-- price offers made for this deal (only the ones this person may see) -->
-          <section v-if="dealOffers.length" class="kords-card space-y-2 p-4 sm:p-5">
+          <section v-if="dealOffers.length || quoteFiles.length" class="kords-card space-y-2 p-4 sm:p-5">
             <h3 class="text-sm font-semibold text-highlighted">{{ t("offers.title") }}</h3>
             <div v-for="o in dealOffers" :key="o.id" class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="flex flex-wrap items-center gap-2">
@@ -1528,6 +1538,15 @@ function isPastDue(iso: string | null) {
                 <span class="text-muted">{{ formatDMY(o.offer_date) }}</span>
               </span>
               <UButton :to="`/print/solar-offer/${o.id}`" size="xs" color="neutral" variant="outline" icon="i-lucide-printer" :label="t('offers.open')" />
+            </div>
+            <div v-for="f in quoteFiles" :key="f.id" class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 flex-wrap items-center gap-2">
+                <UIcon name="i-lucide-file-text" class="size-4 shrink-0 text-primary" />
+                <bdi class="truncate font-medium text-highlighted">{{ f.file_name }}</bdi>
+                <span class="text-muted">{{ formatDMY(f.created_at) }}</span>
+                <span v-if="f.uploaded_by" class="text-muted">· {{ profileLabel(f.uploaded_by) }}</span>
+              </span>
+              <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-download" :label="t('files.open')" @click="openQuoteFile(f)" />
             </div>
           </section>
 
